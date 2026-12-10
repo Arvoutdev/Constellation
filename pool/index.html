@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soccer Pool</title>
+<meta name="claude:search" content="Soccer Pool, a top-down tabletop-style football pitch drawn with simple shapes. A main menu spells the title with rolling discs, and Playground Mode has five red and five blue disc bouncers, two goals and a patterned ball. A starting point for a flick soccer game.">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2c7625; }
+  body { display: flex; flex-direction: column; }
+  canvas { display: block; width: 100%; flex: 1; min-height: 0; touch-action: none; }
+  #controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 8px 12px; }
+  #settings { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 8px 8px 0;
+              color: #fff; font: 600 13px system-ui, sans-serif; }
+  #settings label { display: flex; align-items: center; gap: 6px; }
+  #settings input { width: 56px; padding: 4px 6px; border: 0; border-radius: 6px; font: inherit; color: #111; background: #fff; }
+  #status { margin: 0 8px 10px; text-align: center; color: #fff; font: 700 15px system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #menu { position: fixed; left: 0; right: 0; bottom: 24px; display: flex; justify-content: center; pointer-events: none; }
+  #menu button { pointer-events: auto; padding: 14px 30px; border: 0; border-radius: 999px; background: #fff; color: #111;
+                 font: 700 17px system-ui, sans-serif; cursor: pointer; }
+  #controls button { padding: 10px 18px; border: 0; border-radius: 999px;
+            background: #fff; color: #111; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1 class="sr-only">Soccer Pool</h1>
+<canvas id="game" aria-label="Soccer Pool game area"></canvas>
+<div id="menu">
+  <button id="play" type="button">Playground Mode</button>
+</div>
+<div id="settings" hidden>
+  <label>Ball drag <input type="number" id="ballDrag" value="1" min="0" step="0.1"></label>
+  <label>Ball weight <input type="number" id="ballWeight" value="0.6" min="0.05" step="0.1"></label>
+  <label>Bouncer weight <input type="number" id="bouncerWeight" value="1.2" min="0.05" step="0.1"></label>
+  <label>Bouncer drag <input type="number" id="bouncerDrag" value="1" min="0" step="0.1"></label>
+  <label>Goalie weight <input type="number" id="goalieWeight" value="1.3" min="0.05" step="0.1"></label>
+  <label>Goalie drag <input type="number" id="goalieDrag" value="1.2" min="0" step="0.1"></label>
+  <label>Launch scale <input type="number" id="launchScale" value="0.5" min="0" step="0.1"></label>
+  <label>Max drag <input type="number" id="maxDrag" value="400" min="0" step="10"></label>
+</div>
+<div id="controls" hidden>
+  <button id="reset" type="button">Reset map</button>
+  <button id="roll" type="button">Roll ball</button>
+  <button id="center" type="button">Center ball</button>
+  <button id="back" type="button">Main menu</button>
+</div>
+<div id="status" role="status" hidden>Game stopped</div>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+// World coordinates match the reference screenshot.
+const FIELD = { left: 93, top: 167, right: 93 + Math.round(1136 * 1.3), bottom: 832 };
+const CX = (FIELD.left + FIELD.right) / 2, CY = 499;
+const VIEW  = { x: -32, y: 119, w: CX * 2 + 64, h: 761 };
+const WALL = 28;
+const GOAL = { top: 381, bottom: 618, depth: 78 };
+
+const COLORS = {
+  grassLight: '#53b046', grassDark: '#4da640', line: '#fff',
+  red:  { main: '#ff5f57', net: '#e5423a', keeper: '#bf4741' },  // keeper = 25% darker
+  blue: { main: '#00c3f2', net: '#04a8d3', keeper: '#0092b6' }
+};
+
+// Game objects (positions will be driven by gameplay later).
+const R = 36, KEEPER_R = R * 1.5;
+
+// Red formation as [x, y offset from centre]; blue is its mirror image.
+const FORMATION = [
+  [FIELD.left + 66,  0, true],            // goalie
+  [FIELD.left + 300, -130], [FIELD.left + 300, 130],   // defenders
+  [FIELD.left + 548, -130], [FIELD.left + 548, 130]    // forwards
+];
+const pucks = ['red', 'blue'].flatMap(team => FORMATION.map(([x, dy, keeper = false]) => ({
+  team, keeper,
+  x: team === 'red' ? x : CX * 2 - x,
+  y: CY + dy,
+  r: keeper ? KEEPER_R : R,
+  vx: 0, vy: 0,
+  angle: 0, av: 0   // rotation and angular velocity (radians)
+})));
+const ball = { x: CX, y: CY, r: 17, vx: 0, vy: 0 };
+let turn = 'red';
+let spin = 0;   // rotation of the dashed rings, in radians
+
+function rect(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
+function circle(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function polygon(points, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.closePath();
+  ctx.fill();
+}
+
+const STRIPES = 13;
+const STRIPE_W = (FIELD.right - FIELD.left) / STRIPES;
+
+function drawGrass() {
+  const w = STRIPE_W;
+  for (let i = 0; i < STRIPES; i++) {
+    rect(FIELD.left + i * w, FIELD.top, w + 1, FIELD.bottom - FIELD.top,
+         i % 2 ? COLORS.grassDark : COLORS.grassLight);
+  }
+}
+
+function drawMarkings() {
+  ctx.strokeStyle = COLORS.line;
+  ctx.lineWidth = 10;
+
+  // halfway line and centre circle
+  rect(CX - 5, FIELD.top, 10, FIELD.bottom - FIELD.top, COLORS.line);
+  ctx.beginPath();
+  ctx.arc(CX, CY, 60, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // penalty boxes and arcs, drawn once and mirrored
+  for (const side of [1, -1]) {
+    ctx.save();
+    ctx.translate(CX, 0);
+    ctx.scale(side, 1);
+    ctx.translate(-CX, 0);
+    ctx.strokeRect(FIELD.left - 5, 319, 144, 361);
+    ctx.beginPath();
+    const a = Math.acos((232 - 205) / 64);
+    ctx.arc(205, CY, 64, -a, a);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// One filled shape (outer rectangle minus the angled playing area), so no seams.
+function drawWalls() {
+  const { left: l, top: t, right: r, bottom: b } = FIELD;
+  const s = 20;
+  ctx.fillStyle = COLORS.line;
+  ctx.beginPath();
+  ctx.rect(l - WALL, t - WALL, r - l + WALL * 2, b - t + WALL * 2);
+  [[l + s, t], [r - s, t], [r, t + s], [r, b - s], [r - s, b], [l + s, b], [l, b - s], [l, t + s]]
+    .forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.closePath();
+  ctx.fill('evenodd');
+}
+
+// Draws the left goal; the right one is a mirror image. The net starts right
+// at the edge of the playing area, in a gap in the wall.
+function drawGoal(color, mirrored) {
+  ctx.save();
+  if (mirrored) { ctx.translate(CX * 2, 0); ctx.scale(-1, 1); }
+
+  const front = FIELD.left, back = front - GOAL.depth;
+  const height = GOAL.bottom - GOAL.top;
+
+  // white frame, then the net inside it
+  rect(back - 12, GOAL.top - 13, GOAL.depth + 12, height + 26, COLORS.line);
+  rect(back, GOAL.top, GOAL.depth, height, color.net);
+  ctx.fillStyle = 'rgba(255,255,255,.4)';
+  for (let x = back + 9; x < front; x += 14) ctx.fillRect(x, GOAL.top, 4, height);
+  for (let y = GOAL.top + 8; y < GOAL.bottom - 4; y += 14) ctx.fillRect(back, y, GOAL.depth, 4);
+  ctx.restore();
+}
+
+function drawStar(x, y, outer, inner) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    const r = i % 2 ? inner : outer;
+    pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
+  }
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 3;
+  polygon(pts, '#fff');
+  ctx.stroke();
+  ctx.lineJoin = 'miter';
+}
+
+function drawPuck(p, showRing = p.team === turn) {
+  circle(p.x + 7, p.y + 8, p.r, 'rgba(0,0,0,.22)');
+  circle(p.x, p.y, p.r, '#000');
+  circle(p.x, p.y, p.r - 8, COLORS[p.team][p.keeper ? 'keeper' : 'main']);
+
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.angle);
+  if (p.keeper) {
+    const t = 24;
+    const pts = [0, 1, 2].map(i => {
+      const a = -Math.PI / 2 + i * Math.PI * 2 / 3;
+      return [Math.cos(a) * t, Math.sin(a) * t];
+    });
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 5;
+    polygon(pts, '#fff');
+    ctx.stroke();
+  } else {
+    drawStar(0, 0, 17, 8);
+  }
+  ctx.restore();
+
+  // rotating dashed ring marks the team whose turn it is
+  if (showRing) {
+    const r = p.r + 10;
+    const count = p.keeper ? 16 : 12;
+    const step = Math.PI * 2 / count;
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < count; i++) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, spin + i * step, spin + (i + .62) * step);
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+  }
+}
+
+// ---- Ball skin ----------------------------------------------------------
+// Cairo pentagonal tiling, with one pentagon in four painted black so each
+// black patch is ringed by five white ones. The tile repeats every 4 units.
+const TILE_PX = 128, UNIT_PX = TILE_PX / 4;
+const UNITS_PER_RADIUS = 2.7;  // how much pattern fits on the ball
+const BULGE = 0.35;            // 0 = flat, higher = more magnified centre
+const SKIN_PX = 128;
+
+function makeTile() {
+  const c = document.createElement('canvas');
+  c.width = c.height = TILE_PX;
+  const g = c.getContext('2d');
+  const h = 1 - 1 / Math.sqrt(3);
+  const top = [[-h, 0], [-1, 1], [0, 2 - h], [1, 1], [h, 0]];
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, TILE_PX, TILE_PX);
+  g.strokeStyle = '#151515';
+  g.lineWidth = UNIT_PX * 0.12;
+  g.lineJoin = 'round';
+
+  for (let i = -2; i <= 4; i++) {
+    for (let j = -2; j <= 4; j++) {
+      const even = (i + j) % 2 === 0;
+      for (const side of [1, -1]) {
+        g.beginPath();
+        top.forEach(([x, y]) => {
+          const px = even ? x : y * side;
+          const py = even ? y * side : x;
+          g.lineTo((2 * i + px) * UNIT_PX, (2 * j + py) * UNIT_PX);
+        });
+        g.closePath();
+        if (even && side === -1) { g.fillStyle = '#151515'; g.fill(); }
+        g.stroke();
+      }
+    }
+  }
+  return g.getImageData(0, 0, TILE_PX, TILE_PX).data;
+}
+
+const tile = makeTile();
+const skin = document.createElement('canvas');
+skin.width = skin.height = SKIN_PX;
+const skinCtx = skin.getContext('2d');
+const skinData = skinCtx.createImageData(SKIN_PX, SKIN_PX);
+
+// For every ball pixel, precompute where it samples the flat pattern (bulge
+// lens) and how bright it is (slight shading towards the rim).
+const lens = new Float32Array(SKIN_PX * SKIN_PX * 3);
+for (let y = 0, n = 0; y < SKIN_PX; y++) {
+  for (let x = 0; x < SKIN_PX; x++, n += 3) {
+    const nx = (x + .5) / SKIN_PX * 2 - 1;
+    const ny = (y + .5) / SKIN_PX * 2 - 1;
+    const d2 = Math.min(nx * nx + ny * ny, 1);
+    const k = (1 - BULGE + BULGE * d2) * UNITS_PER_RADIUS * UNIT_PX;
+    lens[n] = nx * k;
+    lens[n + 1] = ny * k;
+    lens[n + 2] = 1 - 0.3 * d2 * d2;
+  }
+}
+
+// Puts the middle of a black pentagon at the centre of a resting ball.
+const HOME = { x: 0, y: -0.77 * UNIT_PX };
+const roll = { x: 0, y: 0 };   // distance rolled, in tile pixels
+let skinKey = '';
+
+function renderSkin() {
+  const key = roll.x.toFixed(2) + ',' + roll.y.toFixed(2);
+  if (key === skinKey) return;
+  skinKey = key;
+  const out = skinData.data;
+  const mask = TILE_PX - 1;
+  for (let i = 0, n = 0; i < out.length; i += 4, n += 3) {
+    // bilinear sample of the repeating tile
+    const u = lens[n] + HOME.x - roll.x, v = lens[n + 1] + HOME.y - roll.y;
+    const x0 = Math.floor(u), y0 = Math.floor(v);
+    const fx = u - x0, fy = v - y0;
+    const xa = x0 & mask, xb = (x0 + 1) & mask;
+    const ya = (y0 & mask) * TILE_PX, yb = ((y0 + 1) & mask) * TILE_PX;
+    const top = tile[(ya + xa) * 4] * (1 - fx) + tile[(ya + xb) * 4] * fx;
+    const bottom = tile[(yb + xa) * 4] * (1 - fx) + tile[(yb + xb) * 4] * fx;
+    const c = (top * (1 - fy) + bottom * fy) * lens[n + 2];
+    out[i] = out[i + 1] = out[i + 2] = c;
+    out[i + 3] = 255;
+  }
+  skinCtx.putImageData(skinData, 0, 0);
+}
+
+function drawBall(b) {
+  circle(b.x, b.y, 48, 'rgba(180,215,30,.3)');
+  circle(b.x + 5, b.y + 6, b.r, 'rgba(0,0,0,.2)');
+
+  renderSkin();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(skin, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+  ctx.restore();
+
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+// ---- Physics -------------------------------------------------------------
+// No gravity: bodies glide on the pitch and are slowed only by drag.
+const ROLL_RATE = 0.7;     // pattern scroll speed (1 = same distance as the ball)
+const DRAG_RATE = 1.1;     // how quickly drag = 1 bleeds off speed
+const GRIP = 0.3;          // surface friction in hits; this is what causes spin
+const NET_BOUNCE = 0.15;   // the net soaks up most of the speed
+const BOUNCE = 0.9;        // energy kept in wall and body hits
+const LAUNCH_POWER = 6;    // speed per unit of pull at launch scale 1
+const DEAD_ZONE = 2;       // cancel-circle size, as a multiple of the bouncer
+
+// Values come from the text boxes; an empty or invalid box keeps the last value.
+const settings = {};
+for (const input of document.querySelectorAll('#settings input')) {
+  const read = () => {
+    const v = input.valueAsNumber;
+    if (Number.isFinite(v) && v >= Number(input.min)) settings[input.id] = v;
+  };
+  settings[input.id] = Number(input.defaultValue);
+  read();
+  input.addEventListener('input', read);
+}
+
+const bodies = [ball, ...pucks];
+const kind = b => b === ball ? 'ball' : b.keeper ? 'goalie' : 'bouncer';
+const weight = b => settings[kind(b) + 'Weight'];
+const drag = b => settings[kind(b) + 'Drag'];
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+// Bouncers and goalies can rotate; the ball keeps its rolling pattern instead.
+const canSpin = b => b !== ball;
+
+// Friction along the contact surface. (nx, ny) points from a to b, jn is the
+// head-on impulse, and b is null for a wall.
+function grip(a, b, nx, ny, jn) {
+  const tx = -ny, ty = nx;
+  const ia = 1 / weight(a), ib = b ? 1 / weight(b) : 0;
+  const slip = ((b ? b.vx : 0) - a.vx) * tx + ((b ? b.vy : 0) - a.vy) * ty
+             - a.av * a.r - (b ? (b.av || 0) * b.r : 0);
+  // a spinning disc gives way three times as easily as a non-spinning one
+  const give = ia * (canSpin(a) ? 3 : 1) + (b ? ib * (canSpin(b) ? 3 : 1) : 0);
+  const jt = clamp(-slip / give, -GRIP * jn, GRIP * jn);
+
+  a.vx -= tx * jt * ia; a.vy -= ty * jt * ia;
+  if (canSpin(a)) a.av -= 2 * jt * ia / a.r;
+  if (b) {
+    b.vx += tx * jt * ib; b.vy += ty * jt * ib;
+    if (canSpin(b)) b.av -= 2 * jt * ib / b.r;
+  }
+}
+
+function hitWall(b, nx, ny) {   // (nx, ny) points into the wall
+  const into = b.vx * nx + b.vy * ny;
+  if (into <= 0) return;
+  const inNet = b.x < FIELD.left || b.x > FIELD.right;
+  const e = inNet ? NET_BOUNCE : BOUNCE;
+  b.vx -= (1 + e) * into * nx;
+  b.vy -= (1 + e) * into * ny;
+  // the ball has no spin to give or take, so walls leave its path clean
+  if (canSpin(b)) grip(b, null, nx, ny, (1 + e) * into * weight(b));
+}
+
+// The edge of everywhere a body can go: the pitch plus the inside of each goal,
+// listed clockwise.
+const BOUNDARY = (() => {
+  const { left: l, right: r, top: t, bottom: b } = FIELD;
+  const { top: g0, bottom: g1, depth: d } = GOAL;
+  const pts = [[l, t], [r, t], [r, g0], [r + d, g0], [r + d, g1], [r, g1],
+               [r, b], [l, b], [l, g1], [l - d, g1], [l - d, g0], [l, g0]];
+  return pts.map(([x, y], i) => {
+    const [x2, y2] = pts[(i + 1) % pts.length];
+    const len = Math.hypot(x2 - x, y2 - y);
+    const ux = (x2 - x) / len, uy = (y2 - y) / len;
+    return { x, y, ux, uy, len, inX: -uy, inY: ux };
+  });
+})();
+const POSTS = [FIELD.left, FIELD.right].flatMap(x => [[x, GOAL.top], [x, GOAL.bottom]]);
+
+function bounceOffWalls(b) {
+  for (const w of BOUNDARY) {
+    const along = (b.x - w.x) * w.ux + (b.y - w.y) * w.uy;
+    if (along < 0 || along > w.len) continue;
+    const gap = (b.x - w.x) * w.inX + (b.y - w.y) * w.inY;
+    if (gap >= b.r || gap <= -b.r) continue;
+    b.x += w.inX * (b.r - gap);
+    b.y += w.inY * (b.r - gap);
+    hitWall(b, -w.inX, -w.inY);
+  }
+  // rounded hits on the corners of the goal mouths
+  for (const [px, py] of POSTS) {
+    const dx = px - b.x, dy = py - b.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist >= b.r || !dist) continue;
+    b.x -= dx / dist * (b.r - dist);
+    b.y -= dy / dist * (b.r - dist);
+    hitWall(b, dx / dist, dy / dist);
+  }
+  // safety net so a hard squeeze can never push anything off the board
+  b.x = clamp(b.x, FIELD.left - GOAL.depth + b.r, FIELD.right + GOAL.depth - b.r);
+  b.y = clamp(b.y, FIELD.top + b.r, FIELD.bottom - b.r);
+}
+
+// ---- Bouncers and goalies that end up in a goal --------------------------
+// How far (in radii) the centre is from the goal line when the limit is hit.
+// 0 means half of the disc is inside; 0.404 means a quarter of it is.
+const BOUNCER_LIMIT = 0;
+const GOALIE_LIMIT = 0.404;
+
+// Returns the x of the goal line the puck has gone too far into, or null.
+function goalEntered(p) {
+  if (p.y < GOAL.top || p.y > GOAL.bottom) return null;
+  const limit = p.r * (p.keeper ? GOALIE_LIMIT : BOUNCER_LIMIT);
+  if (p.x - FIELD.left <= limit) return FIELD.left;
+  if (FIELD.right - p.x <= limit) return FIELD.right;
+  return null;
+}
+
+const MOVE_TIME = 1;   // seconds for the slide out of the goal
+const easeOutExpo = t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+const isMoving = () => bodies.some(b => b.vx || b.vy || b.av || b.tween);
+
+// Free means clear of every other body, and of spots others are sliding to.
+function isFree(p, x, y) {
+  return bodies.every(o => {
+    if (o === p) return true;
+    const at = o.tween ? o.tween.to : o;
+    return Math.hypot(x - at.x, y - at.y) >= p.r + o.r + 6;
+  });
+}
+
+// A spot in the second stripe (the first darker one) out from that goal.
+function findSpot(p, lineX) {
+  const inward = lineX === FIELD.left ? 1 : -1;
+  const middle = lineX + inward * STRIPE_W * 1.5;
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const spots = (x0, x1) => {
+    const found = [];
+    for (let x = x0; x <= x1; x += 4) {
+      for (let y = FIELD.top + p.r; y <= FIELD.bottom - p.r; y += 4) {
+        if (isFree(p, x, y)) found.push({ x, y });
+      }
+    }
+    return found;
+  };
+
+  // 1. on the stripe's centre line
+  let found = spots(middle, middle);
+  if (found.length) return pick(found);
+  // 2. anywhere else with its centre inside the stripe
+  found = spots(middle - STRIPE_W / 2, middle + STRIPE_W / 2);
+  if (found.length) return pick(found);
+  // 3. the free spots nearest to the stripe
+  found = spots(FIELD.left + p.r, FIELD.right - p.r);
+  const off = s => Math.abs(s.x - middle);
+  const best = Math.min(...found.map(off));
+  return pick(found.filter(s => off(s) < best + 4));
+}
+
+// Only called once everything has come to rest.
+function clearGoals() {
+  for (const p of pucks) {
+    const line = goalEntered(p);
+    if (line === null) continue;
+    const to = findSpot(p, line);
+    if (!to) continue;
+    p.tween = { from: { x: p.x, y: p.y }, to, t: 0 };
+    if (aim && aim.puck === p) aim = null;
+  }
+}
+
+function animateMoves(dt) {
+  for (const p of pucks) {
+    if (!p.tween) continue;
+    const { from, to } = p.tween;
+    p.tween.t += dt;
+    const k = easeOutExpo(p.tween.t / MOVE_TIME);
+    p.x = from.x + (to.x - from.x) * k;
+    p.y = from.y + (to.y - from.y) * k;
+    if (p.tween.t >= MOVE_TIME) p.tween = null;
+  }
+}
+
+function collide(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const dist = Math.hypot(dx, dy);
+  const overlap = a.r + b.r - dist;
+  if (overlap <= 0 || !dist) return;
+  const nx = dx / dist, ny = dy / dist;
+  const ia = 1 / weight(a), ib = 1 / weight(b);
+
+  // separate, moving the lighter body further
+  const push = overlap / (ia + ib);
+  a.x -= nx * push * ia; a.y -= ny * push * ia;
+  b.x += nx * push * ib; b.y += ny * push * ib;
+
+  // exchange momentum if they are closing in
+  const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  if (closing >= 0) return;
+  const j = -(1 + BOUNCE) * closing / (ia + ib);
+  a.vx -= nx * j * ia; a.vy -= ny * j * ia;
+  b.vx += nx * j * ib; b.vy += ny * j * ib;
+
+  // order the pair so the first one is always a body that can spin
+  if (canSpin(a)) grip(a, b, nx, ny, j);
+  else grip(b, a, -nx, -ny, j);
+}
+
+// ---- Ball trail ----------------------------------------------------------
+const TRAIL_LIFE = 0.3;    // seconds each part of the trail lasts
+const trail = [];          // { x, y, t }, oldest first
+let clock = 0;
+
+function recordTrail(dt) {
+  clock += dt;
+  const last = trail[trail.length - 1];
+  if (!last || Math.hypot(ball.x - last.x, ball.y - last.y) >= 3) {
+    trail.push({ x: ball.x, y: ball.y, t: clock });
+  }
+  while (trail.length && clock - trail[0].t > TRAIL_LIFE) trail.shift();
+}
+
+// A tapered ribbon whose opacity runs from 100% at the ball to 0% at the tail.
+// It is built on its own layer with additive blending so the pieces join
+// without visible seams.
+const trailLayer = document.createElement('canvas');
+const trailCtx = trailLayer.getContext('2d');
+
+function drawTrail() {
+  const pts = [{ x: ball.x, y: ball.y, t: clock }];
+  for (let i = trail.length - 1; i >= 0; i--) {
+    const last = pts[pts.length - 1];
+    if (Math.hypot(trail[i].x - last.x, trail[i].y - last.y) > .5) pts.push(trail[i]);
+  }
+  if (pts.length < 2) return;
+
+  const nodes = pts.map((pt, i) => {
+    const a = pts[Math.max(i - 1, 0)], b = pts[Math.min(i + 1, pts.length - 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const alpha = Math.max(0, 1 - (clock - pt.t) / TRAIL_LIFE);
+    const half = ball.r * (0.2 + 0.7 * alpha);
+    const nx = -(b.y - a.y) / len * half, ny = (b.x - a.x) / len * half;
+    return { x: pt.x, y: pt.y, nx, ny, color: `rgba(255,255,255,${alpha})` };
+  });
+
+  if (trailLayer.width !== canvas.width || trailLayer.height !== canvas.height) {
+    trailLayer.width = canvas.width;
+    trailLayer.height = canvas.height;
+  }
+  trailCtx.setTransform(1, 0, 0, 1, 0, 0);
+  trailCtx.clearRect(0, 0, trailLayer.width, trailLayer.height);
+  trailCtx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+  trailCtx.globalCompositeOperation = 'lighter';
+  for (let i = 1; i < nodes.length; i++) {
+    const a = nodes[i - 1], b = nodes[i];
+    const fade = trailCtx.createLinearGradient(a.x, a.y, b.x, b.y);
+    fade.addColorStop(0, a.color);
+    fade.addColorStop(1, b.color);
+    trailCtx.fillStyle = fade;
+    trailCtx.beginPath();
+    trailCtx.moveTo(a.x + a.nx, a.y + a.ny);
+    trailCtx.lineTo(b.x + b.nx, b.y + b.ny);
+    trailCtx.lineTo(b.x - b.nx, b.y - b.ny);
+    trailCtx.lineTo(a.x - a.nx, a.y - a.ny);
+    trailCtx.fill();
+  }
+
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(trailLayer, 0, 0);
+  ctx.restore();
+}
+
+function step(dt) {
+  // small sub-steps so fast bodies can't pass through each other
+  const fastest = Math.max(...bodies.map(b => Math.hypot(b.vx, b.vy)));
+  const n = clamp(Math.ceil(fastest * dt / 8), 1, 60);
+  const h = dt / n;
+  const ballStart = { x: ball.x, y: ball.y };
+
+  for (let k = 0; k < n; k++) {
+    for (const b of bodies) {
+      b.x += b.vx * h;
+      b.y += b.vy * h;
+      const slow = Math.exp(-drag(b) * DRAG_RATE * h);
+      b.vx *= slow;
+      b.vy *= slow;
+      if (canSpin(b)) {
+        b.angle += b.av * h;
+        b.av *= slow;
+      }
+    }
+    for (let i = 0; i < bodies.length; i++) {
+      for (let j = i + 1; j < bodies.length; j++) {
+        if (!bodies[i].tween && !bodies[j].tween) collide(bodies[i], bodies[j]);
+      }
+    }
+    for (const b of bodies) if (!b.tween) bounceOffWalls(b);
+    recordTrail(h);
+  }
+
+  for (const b of bodies) {
+    if (Math.hypot(b.vx, b.vy) < 8) b.vx = b.vy = 0;
+    if (Math.abs(b.av) < 0.2) b.av = 0;
+  }
+
+  animateMoves(dt);
+  if (!isMoving()) clearGoals();
+
+  // The pattern scrolls in the direction of travel, like the top of a
+  // rolling ball seen from above.
+  const toTile = ROLL_RATE * UNITS_PER_RADIUS * UNIT_PX / ball.r;
+  roll.x = (roll.x + (ball.x - ballStart.x) * toTile) % TILE_PX;
+  roll.y = (roll.y + (ball.y - ballStart.y) * toTile) % TILE_PX;
+}
+
+// ---- Drag to launch ------------------------------------------------------
+let view = { scale: 1, x: 0, y: 0 };
+let aim = null;   // { puck, id, x, y } while a bouncer is being pulled back
+
+function toWorld(e) {
+  const box = canvas.getBoundingClientRect();
+  return {
+    x: ((e.clientX - box.left) * canvas.width / box.width - view.x) / view.scale,
+    y: ((e.clientY - box.top) * canvas.height / box.height - view.y) / view.scale
+  };
+}
+
+const puckAt = pt => pucks.find(p => Math.hypot(pt.x - p.x, pt.y - p.y) <= p.r + 6);
+
+// Launch direction is opposite to the drag.
+function pullOf({ puck, x, y }) {
+  const dx = puck.x - x, dy = puck.y - y;
+  const dist = Math.hypot(dx, dy);
+  return {
+    angle: Math.atan2(dy, dx),
+    length: Math.min(dist, settings.maxDrag),
+    cancelled: dist <= puck.r * DEAD_ZONE   // released inside the red circle
+  };
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (mode !== 'playground') return;
+  const pt = toWorld(e);
+  const puck = puckAt(pt);
+  if (!puck || puck.tween || aim || e.button !== 0) return;
+  aim = { puck, id: e.pointerId, ...pt };
+  canvas.setPointerCapture(e.pointerId);
+  canvas.style.cursor = 'grabbing';
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (mode !== 'playground') return;
+  const pt = toWorld(e);
+  if (!aim) canvas.style.cursor = puckAt(pt) ? 'grab' : 'default';
+  else if (e.pointerId === aim.id) Object.assign(aim, pt);
+});
+
+canvas.addEventListener('pointerup', e => {
+  if (!aim || e.pointerId !== aim.id) return;
+  Object.assign(aim, toWorld(e));
+  const { angle, length, cancelled } = pullOf(aim);
+  if (!cancelled) {
+    const speed = length * LAUNCH_POWER * settings.launchScale;
+    aim.puck.vx = Math.cos(angle) * speed;
+    aim.puck.vy = Math.sin(angle) * speed;
+  }
+  aim = null;
+  canvas.style.cursor = 'default';
+});
+
+canvas.addEventListener('pointercancel', () => { aim = null; });
+
+// While aiming: the red cancel circle, plus a bar as wide as the bouncer that
+// fades out along the launch direction.
+function drawAim() {
+  if (!aim) return;
+  const { puck } = aim;
+  const { angle, length, cancelled } = pullOf(aim);
+
+  if (!cancelled) {
+    ctx.save();
+    ctx.translate(puck.x, puck.y);
+    ctx.rotate(angle);
+    const fade = ctx.createLinearGradient(puck.r, 0, puck.r + length, 0);
+    fade.addColorStop(0, 'rgba(255,255,255,1)');
+    fade.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, -puck.r, puck.r + length, puck.r * 2);
+    ctx.restore();
+  }
+
+  circle(puck.x, puck.y, puck.r * DEAD_ZONE, 'rgba(230,30,30,.3)');
+  ctx.strokeStyle = '#e61e1e';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(puck.x, puck.y, puck.r * DEAD_ZONE, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  rect(0, 0, canvas.width, canvas.height, '#2c7625');
+
+  // fit the pitch to the window, centred
+  const scale = Math.min(canvas.width / VIEW.w, canvas.height / VIEW.h);
+  view = {
+    scale,
+    x: (canvas.width - VIEW.w * scale) / 2 - VIEW.x * scale,
+    y: (canvas.height - VIEW.h * scale) / 2 - VIEW.y * scale
+  };
+  ctx.setTransform(scale, 0, 0, scale, view.x, view.y);
+
+  drawGrass();
+  drawMarkings();
+  drawWalls();
+  drawGoal(COLORS.red, false);
+  drawGoal(COLORS.blue, true);
+  drawTrail();
+  drawAim();
+  pucks.filter(p => !p.tween).forEach(p => drawPuck(p));
+  pucks.filter(p => p.tween).forEach(p => drawPuck(p));   // sliding ones on top
+  drawBall(ball);
+}
+
+// ---- Main menu -----------------------------------------------------------
+// The title is built from sprites that steer themselves into place with real
+// physics: a "roll force" toward their slot, drag, and collisions.
+const SPACING = 76;        // distance between bouncer slots (goalies use 1.5x)
+const ROLL_STIFFNESS = 45; // pull toward the slot, per unit of distance
+const ROLL_FORCE = 7000;   // strongest the roll force can get
+const MENU_DRAG = 4.5;
+const KICK_SPEED = 2000 * 0.9;   // hover/click kick, magnitude 0.9
+
+const GLYPHS = {
+  S: ['.###', '#...', '.##.', '...#', '###.'],
+  P: ['###.', '#..#', '###.', '#...', '#...'],
+  o: ['.##.', '#..#', '#..#', '#..#', '.##.'],
+  c: ['.###', '#...', '#...', '#...', '.###'],
+  e: ['.##.', '#..#', '####', '#...', '.###'],
+  r: ['###.', '#..#', '#...', '#...', '#...'],
+  l: ['#', '#', '#', '#', '#', '#', '#']
+};
+
+// Slot positions for one word, centred on x = 0 and sitting on `baseline`.
+function layoutWord(word, team, baseline) {
+  const slots = [];
+  let x = 0;
+  for (const letter of word) {
+    const keeper = letter === 'S' || letter === 'P';   // capitals are goalies
+    const step = keeper ? SPACING * 1.5 : SPACING;
+    const rows = GLYPHS[letter];
+    rows.forEach((row, j) => [...row].forEach((cell, i) => {
+      if (cell !== '#') return;
+      slots.push({ team, keeper, tx: x + (i + .5) * step, ty: baseline - (rows.length - j - .5) * step });
+    }));
+    x += rows[0].length * step + SPACING * .8;
+  }
+  const half = (x - SPACING * .8) / 2;
+  slots.forEach(s => s.tx -= half);
+  return slots;
+}
+
+const letters = [...layoutWord('Soccer', 'red', -50), ...layoutWord('Pool', 'blue', 570)];
+const TITLE = (() => {
+  const xs = letters.map(l => l.tx), ys = letters.map(l => l.ty);
+  const x = Math.min(...xs) - 90, y = Math.min(...ys) - 90;
+  return { x, y, w: Math.max(...xs) + 90 - x, h: Math.max(...ys) + 90 - y };
+})();
+
+function menuView() {
+  const height = canvas.height - 80 * (window.devicePixelRatio || 1);   // room for the button
+  const scale = Math.min(canvas.width / TITLE.w, height / TITLE.h);
+  return {
+    scale,
+    x: canvas.width / 2 - (TITLE.x + TITLE.w / 2) * scale,
+    y: height / 2 - (TITLE.y + TITLE.h / 2) * scale
+  };
+}
+
+// Scatter every sprite just outside the visible screen.
+function scatterLetters() {
+  view = menuView();
+  const left = -view.x / view.scale, top = -view.y / view.scale;
+  const w = canvas.width / view.scale, h = canvas.height / view.scale;
+  for (const l of letters) {
+    const away = 60 + Math.random() * 500;
+    const side = Math.floor(Math.random() * 4);
+    l.x = side === 0 ? left - away : side === 1 ? left + w + away : left + Math.random() * w;
+    l.y = side === 2 ? top - away : side === 3 ? top + h + away : top + Math.random() * h;
+    Object.assign(l, { r: l.keeper ? KEEPER_R : R, vx: 0, vy: 0, angle: 0, stuck: 0, hop: 0, hovered: false });
+  }
+}
+
+function bump(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const min = a.r + b.r;
+  if (Math.abs(dx) >= min || Math.abs(dy) >= min) return;
+  const dist = Math.hypot(dx, dy);
+  if (dist >= min || !dist) return;
+  const nx = dx / dist, ny = dy / dist;
+  const ia = a.keeper ? 1 / 2.25 : 1, ib = b.keeper ? 1 / 2.25 : 1;
+  const push = (min - dist) / (ia + ib);
+  a.x -= nx * push * ia; a.y -= ny * push * ia;
+  b.x += nx * push * ib; b.y += ny * push * ib;
+  const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  if (closing >= 0) return;
+  const j = -1.6 * closing / (ia + ib);
+  a.vx -= nx * j * ia; a.vy -= ny * j * ia;
+  b.vx += nx * j * ib; b.vy += ny * j * ib;
+}
+
+function stepMenu(dt) {
+  const n = Math.max(1, Math.ceil(dt * 240));
+  const h = dt / n;
+  for (let k = 0; k < n; k++) {
+    for (const l of letters) {
+      const dx = l.tx - l.x, dy = l.ty - l.y;
+      const dist = Math.hypot(dx, dy);
+      const force = Math.min(dist * ROLL_STIFFNESS, ROLL_FORCE);
+      if (dist) { l.vx += dx / dist * force * h; l.vy += dy / dist * force * h; }
+      // brake harder on the final approach
+      const slow = Math.exp(-(dist < SPACING * 3 ? MENU_DRAG * 2 : MENU_DRAG) * h);
+      l.vx *= slow;
+      l.vy *= slow;
+      l.x += l.vx * h;
+      l.y += l.vy * h;
+
+      // the emblem turns as the sprite rolls and stays however it lands
+      l.angle += l.vx / l.r * h;
+
+      // a sprite jammed behind others briefly hops over them
+      const jammed = dist > l.r * .7 && Math.hypot(l.vx, l.vy) < 150;
+      l.stuck = jammed ? l.stuck + h : 0;
+      if (l.stuck > .25) { l.hop = .5; l.stuck = 0; }
+      l.hop = Math.max(0, l.hop - h);
+    }
+    for (let i = 0; i < letters.length; i++) {
+      if (letters[i].hop) continue;
+      for (let j = i + 1; j < letters.length; j++) {
+        if (!letters[j].hop) bump(letters[i], letters[j]);
+      }
+    }
+  }
+}
+
+function drawMenu() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const stripe = canvas.width / STRIPES;   // same mowing stripes as the court
+  for (let i = 0; i < STRIPES; i++) {
+    rect(i * stripe, 0, stripe + 1, canvas.height, i % 2 ? COLORS.grassDark : COLORS.grassLight);
+  }
+  view = menuView();
+  ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+  letters.forEach(l => drawPuck(l, false));
+}
+
+const letterAt = pt => [...letters].reverse().find(l => Math.hypot(pt.x - l.x, pt.y - l.y) <= l.r);
+
+function kick(l) {
+  const a = Math.random() * Math.PI * 2;
+  l.vx = Math.cos(a) * KICK_SPEED;
+  l.vy = Math.sin(a) * KICK_SPEED;
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (mode !== 'menu') return;
+  const l = letterAt(toWorld(e));
+  if (l) { kick(l); l.hovered = true; }
+});
+
+const HOVER_REACH = 3;   // trigger radius around the mouse, in disc radii
+
+// A disc is kicked when it comes within the mouse's reach. The whole path since the last
+// event is checked, so a fast swipe doesn't skip over any.
+let lastPointer = null;
+
+canvas.addEventListener('pointermove', e => {
+  if (mode !== 'menu') return;
+  const to = toWorld(e);
+  const from = lastPointer || to;
+  lastPointer = to;
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const len2 = dx * dx + dy * dy;
+  for (const l of letters) {
+    const t = len2 ? clamp(((l.x - from.x) * dx + (l.y - from.y) * dy) / len2, 0, 1) : 0;
+    const crossed = Math.hypot(l.x - from.x - dx * t, l.y - from.y - dy * t) <= l.r * HOVER_REACH;
+    if (crossed && !l.hovered) kick(l);
+    l.hovered = Math.hypot(l.x - to.x, l.y - to.y) <= l.r * HOVER_REACH;
+  }
+});
+
+canvas.addEventListener('pointerleave', () => { lastPointer = null; });
+
+// ---- Screens -------------------------------------------------------------
+let mode = 'menu';
+
+function render() {
+  if (mode === 'menu') drawMenu();
+  else draw();
+}
+
+function showScreen(next) {
+  mode = next;
+  lastPointer = null;
+  aim = null;
+  canvas.style.cursor = 'default';
+  document.getElementById('menu').hidden = next !== 'menu';
+  for (const id of ['settings', 'controls', 'status']) {
+    document.getElementById(id).hidden = next !== 'playground';
+  }
+  resize();
+  if (next === 'menu') { scatterLetters(); render(); }
+}
+
+function resetMap() {
+  pucks.forEach((p, i) => Object.assign(p, STARTS[i], { vx: 0, vy: 0, av: 0, angle: 0, tween: null }));
+  Object.assign(ball, { x: CX, y: CY, vx: 0, vy: 0 });
+  roll.x = roll.y = 0;
+  trail.length = 0;
+  aim = null;
+}
+const STARTS = pucks.map(({ x, y }) => ({ x, y }));
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  render();
+}
+
+let lastTime = 0;
+const statusText = document.getElementById('status');
+function frame(time) {
+  const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
+  lastTime = time;
+  if (mode === 'menu') {
+    stepMenu(dt);
+  } else {
+    step(dt);
+    const label = isMoving() ? 'Game in motion' : 'Game stopped';
+    if (statusText.textContent !== label) statusText.textContent = label;
+    spin = (time / 1600) % (Math.PI * 2);
+  }
+  render();
+  requestAnimationFrame(frame);
+}
+
+document.getElementById('play').addEventListener('click', () => { resetMap(); showScreen('playground'); });
+document.getElementById('back').addEventListener('click', () => showScreen('menu'));
+document.getElementById('reset').addEventListener('click', resetMap);
+
+document.getElementById('roll').addEventListener('click', () => {
+  const angle = Math.random() * Math.PI * 2;
+  const speed = 300 + Math.random() * 1100;
+  ball.vx = Math.cos(angle) * speed;
+  ball.vy = Math.sin(angle) * speed;
+});
+
+document.getElementById('center').addEventListener('click', () => {
+  Object.assign(ball, { x: CX, y: CY, vx: 0, vy: 0 });
+  roll.x = roll.y = 0;
+  trail.length = 0;   // no streak from the jump back to centre
+});
+
+window.addEventListener('resize', resize);
+resize();
+scatterLetters();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
