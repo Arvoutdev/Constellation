@@ -63,6 +63,14 @@
   #settings, #controls { pointer-events: none; }
   #settings .group, #controls button { pointer-events: auto; }
   /* Main menu: hold to fill it back to white from left to right */
+  #full[hidden] { display: none; }
+  #full { position: fixed; top: -18px; left: 8px; z-index: 2; padding: 30px 12px 8px; border: 4px solid #000; border-radius: 0 0 14px 14px;
+          background: #fff; color: #000; font: clamp(12px, 1.6vw, 16px)/1.2 Dotfont, system-ui, sans-serif; cursor: pointer;
+          box-shadow: 5px 6px 0 rgba(0,0,0,.22); transition: transform .12s ease-out, background-color .12s, color .12s; }
+  @media (hover: hover) { #full:hover { transform: translateY(6px); background: #000; color: #fff; } }
+  #full:active { transform: translateY(-6px); }
+  body.alpha #full { border-color: #fff; background: #000; color: #ff2d20; }
+  @media (hover: hover) { body.alpha #full:hover { background: #5c0000; } }
   #back { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   /* it hangs from the top, so it pops out downward and presses upward */
   #back { position: fixed; top: -18px; left: 8px; z-index: 2; max-width: 22vw; padding-top: 32px; padding-bottom: 14px;
@@ -117,13 +125,18 @@
   #toMenu.holding .fill { clip-path: inset(0 0 0 0); transition: clip-path .4s linear; }
   /* page changes dip through black; it also swallows clicks while it runs */
   #fade { position: fixed; inset: 0; z-index: 10; background: #000; opacity: 0; visibility: hidden; }
-  /* testing only: award a goal */
+  /* playground: the bot's level, and its move */
   #testing { position: fixed; top: -18px; right: 8px; display: flex; gap: 6px; z-index: 2; }
   #testing button { padding: 28px 10px 8px; border: 4px solid #000; border-radius: 0 0 18px 18px; color: #000; cursor: pointer;
                     font: clamp(12px, 1.6vw, 18px)/1.2 Dotfont, system-ui, sans-serif; box-shadow: 5px 6px 0 rgba(0,0,0,.22); }
   #testing button:disabled { filter: grayscale(.7); cursor: default; }
-  #addRed { background: #ff5f57; }
-  #addBlue { background: #00c3f2; }
+  #botTag, #pgLevel { position: relative; --fill: #000; --ink: #fff; }
+  #botTag { position: fixed; }
+  #botTag::after, #pgLevel::after { content: attr(data-text); position: absolute; inset: 0; padding: inherit; box-sizing: border-box;
+    border-radius: 0 0 14px 14px; text-align: center; background: var(--fill); color: var(--ink); pointer-events: none;
+    clip-path: inset(0 calc(100% - var(--load, 0%)) 0 0); }
+  #pgLevel { background: #fff; }
+  #pgShow { background: #ff5f57; }
   @media (max-width: 700px) { #testing { top: 72px; } }
   /* difficulty: one short tab off the bottom, folder tabs along its top */
   #difficulty { position: fixed; left: 0; right: 0; bottom: -18px; z-index: 3; display: flex; flex-direction: column;
@@ -161,8 +174,9 @@
 </head>
 <body>
 <h1 class="sr-only">Soccer Pool</h1>
+<button id="full" type="button">Fullscreen</button>
 <button id="back" type="button" hidden title="Hold to return">Main menu<span class="fill" aria-hidden="true">Main menu</span></button>
-<div id="testing" hidden><button id="addBlue" type="button" data-team="blue">Blue goal</button><button id="addRed" type="button" data-team="red">Red goal</button></div>
+<div id="testing" hidden><button id="pgLevel" type="button">No Bot</button><button id="pgShow" type="button">Show Bot Move</button></div>
 <div id="score" role="status" hidden><span id="blueScore">0</span><span class="dash">-</span><span id="redScore">0</span></div>
 <canvas id="game" aria-label="Soccer Pool game area"></canvas>
 <div id="ready" hidden>
@@ -551,7 +565,35 @@ const GRIP = 0.3;          // surface friction in hits; this is what causes spin
 const NET_BOUNCE = 0.15;   // the net soaks up most of the speed
 const BOUNCE = 0.9;        // energy kept in wall and body hits
 const LAUNCH_POWER = 6;    // speed per unit of pull at launch scale 1
-const DEAD_ZONE = 2;       // cancel-circle size, as a multiple of the bouncer
+const DEAD_ZONE = 1.5;       // cancel-circle size, as a multiple of the bouncer
+// Just outside the circle a shot already has the strength of a pull of this many radii.
+const MIN_PULL = .4;
+// How strength grows as the cursor moves out past the circle: 1:1 under 30% of max
+// power and over 75% (finer control there), 2.5 times as fast in between.
+function strengthSegments(max) { return [[.3 * max, 1], [.75 * max, 2.5], [max, 1]]; }
+function strengthOf(travel, min, maxDrag) {
+  const max = Math.max(maxDrag, min);
+  let s = min, left = travel;
+  for (const [hi, k] of strengthSegments(max)) {
+    if (s >= hi) continue;
+    const need = (hi - s) / k;
+    if (left <= need) return s + left * k;
+    s = hi; left -= need;
+  }
+  return max;
+}
+// the cursor travel past the circle that gives a certain strength (the reverse)
+function travelFor(strength, min, maxDrag) {
+  const max = Math.max(maxDrag, min);
+  let s = min, travel = 0;
+  for (const [hi, k] of strengthSegments(max)) {
+    if (s >= hi) continue;
+    const to = Math.min(hi, strength);
+    if (to > s) travel += (to - s) / k;
+    s = Math.max(s, to);
+  }
+  return travel;
+}
 
 // Values come from the text boxes; an empty or invalid box keeps the last value.
 const settings = {};
@@ -1074,6 +1116,7 @@ function drawPieces() {
   // the dotted ring turns white on whatever can be repositioned by hand
   const movable = b => repositioning() || (placing() && !b.isBall && !ready[b.team]);
   const ring = b => {
+    if (win) return;   // no dotted rings once someone has won
     if (movable(b)) drawRing(b, '#fff');
     else if (!b.isBall && ringed(b)) drawRing(b);
   };
@@ -1378,7 +1421,9 @@ function pullOf({ puck, x, y }) {
   const dist = Math.hypot(dx, dy);
   return {
     angle: Math.atan2(dy, dx),
-    length: Math.min(dist, settings.maxDrag),
+    // strength starts at MIN_PULL radii at the circle's edge and tops out at maxDrag
+    // (see strengthOf for how it grows in between)
+    length: strengthOf(Math.max(0, dist - puck.r * DEAD_ZONE), puck.r * MIN_PULL, settings.maxDrag),
     cancelled: dist <= puck.r * DEAD_ZONE   // released inside the red circle
   };
 }
@@ -1473,13 +1518,15 @@ function drawAim() {
     ctx.save();
     ctx.translate(puck.x, puck.y);
     ctx.rotate(angle);
-    const reach = length * AIM_STRETCH;   // the bar is drawn longer than the pull
-    const fade = ctx.createLinearGradient(puck.r, 0, puck.r + reach, 0);
+    // the bar is drawn longer than the pull: it starts at the piece, and its far end
+    // is the stretched strength counted from the cancel circle's edge
+    const start = puck.r, end = puck.r * DEAD_ZONE + length * AIM_STRETCH;
+    const fade = ctx.createLinearGradient(start, 0, end, 0);
     const tint = length >= settings.maxDrag ? '255,255,128' : '255,255,255';   // light yellow at max power
     fade.addColorStop(0, `rgba(${tint},1)`);
     fade.addColorStop(1, `rgba(${tint},0)`);
     ctx.fillStyle = fade;
-    ctx.fillRect(0, -puck.r, puck.r + reach, puck.r * 2);
+    ctx.fillRect(0, -puck.r, end, puck.r * 2);
     ctx.restore();
   }
 
@@ -1502,8 +1549,10 @@ function courtView() {
 
   // half-size of the area a drag can need, from the centre of the pitch; at the
   // ends a bouncer can rest right on the goal line, so it needs the whole pull
-  const reachX = (FIELD.right - FIELD.left) / 2 + settings.maxDrag;
-  const reachY = (FIELD.bottom - FIELD.top) / 2 + Math.max(0, settings.maxDrag - R);
+  // (a pull reaches the cancel circle's radius plus the full drag)
+  const pull = R * DEAD_ZONE + travelFor(settings.maxDrag, R * MIN_PULL, settings.maxDrag);
+  const reachX = (FIELD.right - FIELD.left) / 2 + pull;
+  const reachY = (FIELD.bottom - FIELD.top) / 2 + Math.max(0, pull - R);
   const above = CY - VIEW.y, below = VIEW.y + VIEW.h - CY;   // the board itself
 
   const scale = Math.max(0.01, Math.min(
@@ -1540,6 +1589,7 @@ function draw() {
   drawGoal(COLORS[RIGHT], true);
   drawTrail();
   drawAim();
+  drawBotThoughts();
   drawPieces();
   drawConfetti();
 }
@@ -1654,6 +1704,17 @@ function menuView() {
   };
 }
 
+// Back at the menu the sprites start near where they belong: up to four goalie
+// diameters away from their slots, in a random direction.
+function settleLetters() {
+  for (const l of sprites) {
+    const a = Math.random() * Math.PI * 2, d = Math.random() * KEEPER_R * 8;
+    l.x = l.tx + Math.cos(a) * d;
+    l.y = l.ty + Math.sin(a) * d;
+    Object.assign(l, { r: l.keeper ? KEEPER_R : R, vx: 0, vy: 0, angle: 0, stuck: 0, hop: 0, hovered: false, spinWay: Math.random() < .5 ? -1 : 1 });
+  }
+}
+
 // Scatter every sprite just outside the visible screen.
 function scatterLetters() {
   view = menuView();
@@ -1686,7 +1747,27 @@ function bump(a, b) {
   b.vx += nx * j * ib; b.vy += ny * j * ib;
 }
 
+// An invisible sine wave creeps left across the lettering, spanning from its
+// highest row to its lowest. A sprite on the line is pushed in a random
+// direction, chosen as it enters the line, harder the nearer its centre.
+const WAVE_ON = false;                   // switched off for now
+const WAVE_WIDTH = 2.6 * KEEPER_R * 2;   // 2.6 goalie diameters, edge to edge
+const WAVE_ACCEL = 1000;                 // world px/s^2 at the centre line
+const WAVE_SPEED = 0.12;                 // wavelengths per second
+const WAVE_LENGTH = 0.4;                 // wavelength, in lettering widths
+function waveForce(l, top, bottom, t) {
+  const mid = (top + bottom) / 2, amp = (bottom - top) / 2;
+  const wl = lettering.w * WAVE_LENGTH;
+  const lineY = mid + amp * Math.sin(Math.PI * 2 * ((l.x - lettering.x) / wl + t * WAVE_SPEED));
+  const k = Math.max(0, 1 - Math.abs(l.y - lineY) / (WAVE_WIDTH / 2));
+  if (!k) { l.waveDir = null; return 0; }
+  if (l.waveDir == null) l.waveDir = Math.random() * Math.PI * 2;
+  return k * k * WAVE_ACCEL;
+}
+
 function stepMenu(dt) {
+  const top = Math.min(...sprites.map(l => l.ty)), bottom = Math.max(...sprites.map(l => l.ty));
+  const t = performance.now() / 1000;
   const n = Math.max(1, Math.ceil(dt * 240));
   const h = dt / n;
   for (let k = 0; k < n; k++) {
@@ -1701,6 +1782,8 @@ function stepMenu(dt) {
       if (dist) { l.vx += dx / dist * force * h; l.vy += dy / dist * force * h; }
       // extra braking on the final approach, switched off for now:
       // const slow = Math.exp(-(dist < SPACING * 3 ? MENU_DRAG * 2 : MENU_DRAG) * h);
+      const push = WAVE_ON ? waveForce(l, top, bottom, t) : 0;
+      if (push) { l.vx += Math.cos(l.waveDir) * push * h; l.vy += Math.sin(l.waveDir) * push * h; }
       const slow = Math.exp(-MENU_DRAG * (reach > 0 ? PULL_TURN : 1) * h);
       l.vx *= slow;
       l.vy *= slow;
@@ -1973,7 +2056,7 @@ function judge(table, team) {
 // Only shots a player could make: past the cancel circle, up to full power.
 function speedFor(p, power) {
   const perUnit = LAUNCH_POWER * settings.launchScale;
-  const least = p.r * DEAD_ZONE * 1.03, most = Math.max(least, settings.maxDrag);
+  const least = p.r * MIN_PULL, most = Math.max(least, settings.maxDrag);
   return (least + (most - least) * clamp(power, 0, 1)) * perUnit;
 }
 
@@ -2007,12 +2090,15 @@ function randomShot(state, team) {
 }
 
 // The search, written to pause after every simulated shot.
-function* thinkAbout(truth, team, level) {
+function* thinkAbout(truth, team, level, scope) {
   const { seen: state, model } = perceive(truth, level);
   const tried = [];
+  // `scope`, when given, is filled in with what the search is looking at, to be drawn
+  if (scope) Object.assign(scope, { state, recent: [], finalists: [], focus: null, reply: null, pick: null, stage: 'search', count: 0 });
   function* attempt(shot) {
     const table = playOut(state, shot, model);
     tried.push({ shot, table, value: judge(table, team) });
+    if (scope) { scope.count = tried.length; scope.recent.push({ shot, table }); if (scope.recent.length > 14) scope.recent.shift(); }
     yield;
   }
   const best = () => tried.sort((a, b) => b.value - a.value);
@@ -2021,6 +2107,7 @@ function* thinkAbout(truth, team, level) {
   for (const shot of aimed.slice(0, level.broad)) yield* attempt(shot);
   while (tried.length < level.broad) yield* attempt(randomShot(state, team));
 
+  if (scope) scope.stage = 'refine';
   for (let n = 0; n < level.refine; n++) {
     const { shot } = best()[n % Math.min(12, tried.length)];
     const p = state[shot.i];
@@ -2033,12 +2120,16 @@ function* thinkAbout(truth, team, level) {
 
   best();
   const finalists = tried.slice(0, level.finalists);
+  if (scope) Object.assign(scope, { stage: 'replies', finalists, recent: [] });
   for (const option of finalists) {
     if (option.value >= 10000) break;   // a goal needs no second thoughts
     let goals = 0;
+    if (scope) scope.focus = option;
     for (const reply of aimedShots(option.table, otherTeam(team), [1, .6], false)) {
       if (reply.square < .35) continue;
-      const after = playOut(option.table, reply, model).find(b => b.isBall);
+      const afterTable = playOut(option.table, reply, model);
+      const after = afterTable.find(b => b.isBall);
+      if (scope) scope.reply = { shot: reply, from: option.table, table: afterTable };
       if (after.scored === goalSide(targetX(otherTeam(team)))) goals++;
       yield;
       if (goals >= 3) break;
@@ -2050,6 +2141,7 @@ function* thinkAbout(truth, team, level) {
     .slice(0, level.pickFrom);
   // never fumble a goal that is on offer in favour of a lesser choice
   const pick = choices[0].value >= 10000 ? choices[0] : choices[Math.floor(Math.random() * choices.length)];
+  if (scope) Object.assign(scope, { stage: 'done', pick, focus: null, reply: null, recent: [] });
   return pick.shot;
 }
 
@@ -2061,12 +2153,17 @@ function stopBot() {
   if (aim && aim.id === 'bot') aim = null;
 }
 
+function showBotLoad() {
+  if (mode !== 'bot') return;
+  setLoad(botTag, bot && !bot.shot ? thinkProgress(bot.scope, BOT_LEVELS[BOT_LEVEL]) : 0, BOT_LEVEL);
+}
+
 function updateBot(dt) {
   if (!botsTurn()) { stopBot(); return; }
   const level = BOT_LEVELS[BOT_LEVEL];
   if (!bot && alphaTyping(1.2)) return;
   if (!bot && alphaGame()) alphaSays('thinking');
-  bot = bot || { search: thinkAbout(bodies.map(b => ({ ...b })), BOT_TEAM, level), shot: null, waited: 0, drawn: 0 };
+  if (!bot) { const scope = {}; bot = { search: thinkAbout(bodies.map(b => ({ ...b })), BOT_TEAM, level, scope), scope, shot: null, waited: 0, drawn: 0 }; }
   bot.waited += dt;
 
   if (!bot.shot) {
@@ -2091,10 +2188,136 @@ function updateBot(dt) {
   const puck = bodies[i];
   bot.drawn += dt;
   const length = speed / (LAUNCH_POWER * settings.launchScale) * easeOutExpo(bot.drawn / BOT_PULL);
-  aim = { puck, id: 'bot', x: puck.x - Math.cos(angle) * length, y: puck.y - Math.sin(angle) * length };
+  const reach = travelFor(length, puck.r * MIN_PULL, settings.maxDrag) + puck.r * DEAD_ZONE;   // pulled out past the cancel circle
+  aim = { puck, id: 'bot', x: puck.x - Math.cos(angle) * reach, y: puck.y - Math.sin(angle) * reach };
   if (bot.drawn >= BOT_PULL + .25) {
     launch(puck, { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
     stopBot();
+  }
+}
+
+// ---- Playground bot: show its thinking, then play its move ------------------
+const PG_LEVELS = [null, 'easy', 'hard', 'impossible', 'alpha'];
+const PG_NAMES = { easy: 'Easy Bot', hard: 'Hard Bot', impossible: 'Impossible Bot', alpha: 'Alpha Mode' };
+const PG_STEPS = 8;       // simulated shots per frame at most, so the thinking can be watched
+let pgLevel = null;       // null = no bot
+let pgCalc = null;        // { search, scope, sig, shot, level } once Show Bot Move is clicked
+const pgLevelButton = document.getElementById('pgLevel');
+const pgShowButton = document.getElementById('pgShow');
+
+// everything that makes up the board: if this changes, a worked-out move is stale
+const boardSignature = () => pgLevel + '|' + JSON.stringify(settings) + '|' +
+  bodies.map(b => `${b.x.toFixed(2)},${b.y.toFixed(2)}`).join(';');
+
+pgLevelButton.addEventListener('click', () => {
+  pgLevel = PG_LEVELS[(PG_LEVELS.indexOf(pgLevel) + 1) % PG_LEVELS.length];
+  pgCalc = null;
+});
+pgShowButton.addEventListener('click', () => {
+  if (!pgLevel || isMoving()) return;
+  if (pgCalc && pgCalc.shot) {   // Do Bot Move
+    const { i, angle, speed } = pgCalc.shot;
+    pgCalc = null;
+    launch(bodies[i], { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+    return;
+  }
+  if (pgCalc) return;            // still thinking
+  const level = BOT_LEVELS[pgLevel], scope = {};
+  pgCalc = { search: thinkAbout(bodies.map(b => ({ ...b })), BOT_TEAM, level, scope), scope, sig: boardSignature(), shot: null, level };
+});
+
+function updatePgBot() {
+  if (mode !== 'playground') return;
+  if (pgCalc && pgCalc.sig !== boardSignature()) pgCalc = null;   // the board changed: start again
+  if (pgCalc && !pgCalc.shot) {
+    const until = performance.now() + BOT_SLICE;
+    for (let n = 0; n < PG_STEPS && performance.now() < until; n++) {
+      const { done, value } = pgCalc.search.next();
+      if (!done) continue;
+      const level = pgCalc.level, p = bodies[value.i];
+      // the bot's usual slips in aim and power are applied once, as it commits
+      pgCalc.shot = {
+        i: value.i,
+        angle: value.angle + wobble() * level.aimError,
+        speed: clamp(value.speed * (1 + wobble() * level.powerError), speedFor(p, 0), speedFor(p, 1))
+      };
+      break;
+    }
+  }
+  pgLevelButton.textContent = pgLevelButton.dataset.text = pgLevel ? PG_NAMES[pgLevel] : 'No Bot';
+  setLoad(pgLevelButton, pgCalc && !pgCalc.shot ? thinkProgress(pgCalc.scope, pgCalc.level) : 0, pgLevel || 'easy');
+  pgLevelButton.style.background = pgLevel ? LEVELS[pgLevel].tab : '#fff';
+  pgLevelButton.style.color = pgLevel ? LEVELS[pgLevel].ink : '#000';
+  pgShowButton.textContent = !pgCalc ? 'Show Bot Move' : pgCalc.shot ? 'Do Bot Move' : 'Thinking...';
+  pgShowButton.disabled = !pgLevel || isMoving() || Boolean(pgCalc && !pgCalc.shot);
+}
+
+// How far through its decision a search is, 0 to 1.
+function thinkProgress(sc, level) {
+  if (!sc || !sc.state) return 0;
+  if (sc.stage === 'done') return 1;
+  const search = Math.min(1, sc.count / (level.broad + level.refine));
+  if (!level.finalists) return search;
+  if (sc.stage !== 'replies') return .7 * search;
+  return .7 + .3 * Math.max(0, sc.finalists.indexOf(sc.focus)) / sc.finalists.length;
+}
+
+// Paint a tab's loading bar: the same sweep as a hold button.
+function setLoad(tab, fraction, level) {
+  const alpha = level === 'alpha';
+  tab.style.setProperty('--fill', alpha ? '#5c0000' : '#000');
+  tab.style.setProperty('--ink', alpha ? LEVELS.alpha.ink : LEVELS[level].tab);
+  tab.style.setProperty('--load', (fraction * 100).toFixed(1) + '%');
+}
+
+// An arrow for a shot: its length is how hard the piece would be hit.
+function shotArrow(from, shot, color, alpha, width) {
+  const reach = shot.speed / (LAUNCH_POWER * settings.launchScale) * 1.5;
+  const x2 = from.x + Math.cos(shot.angle) * reach, y2 = from.y + Math.sin(shot.angle) * reach;
+  const head = 10 + width * 2, a = shot.angle;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [stroke, extra] of [['#000', 4], [color, 0]]) {
+    ctx.strokeStyle = ctx.fillStyle = stroke;
+    ctx.lineWidth = width + extra;
+    ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2 + Math.cos(a) * head, y2 + Math.sin(a) * head);
+    ctx.lineTo(x2 + Math.cos(a + 2.5) * head, y2 + Math.sin(a + 2.5) * head);
+    ctx.lineTo(x2 + Math.cos(a - 2.5) * head, y2 + Math.sin(a - 2.5) * head);
+    ctx.closePath(); ctx.fill();
+    if (extra) ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ghosts of whatever a shot would move
+function ghostsOf(before, table, alpha) {
+  const moved = table.filter((b, k) => Math.hypot(b.x - before[k].x, b.y - before[k].y) > 2);
+  if (!moved.length) return;
+  drawFaded(alpha, () => moved.forEach(b => b.isBall ? drawBall(b) : drawPuck(b)));
+}
+
+function drawBotThoughts() {
+  const sc = pgCalc && pgCalc.scope;
+  if (mode !== 'playground' || !sc || !sc.state) return;
+  const mine = COLORS[BOT_TEAM].main, theirs = COLORS[otherTeam(BOT_TEAM)].main;
+  const from = sc.state;
+  sc.recent.forEach((a, k) => shotArrow(from[a.shot.i], a.shot, mine, .12 + .3 * (k + 1) / sc.recent.length, 5));
+  const last = sc.recent[sc.recent.length - 1];
+  if (last) ghostsOf(from, last.table, .3);
+  if (sc.stage === 'replies') {
+    sc.finalists.forEach(o => shotArrow(from[o.shot.i], o.shot, mine, o === sc.focus ? .9 : .3, o === sc.focus ? 7 : 5));
+    if (sc.focus) ghostsOf(from, sc.focus.table, .3);
+    if (sc.reply) {
+      shotArrow(sc.reply.from[sc.reply.shot.i], sc.reply.shot, theirs, .7, 5);
+      ghostsOf(sc.focus.table, sc.reply.table, .25);
+    }
+  }
+  if (sc.stage === 'done' && pgCalc.shot) {
+    ghostsOf(from, sc.pick.table, .45);
+    shotArrow(from[pgCalc.shot.i], pgCalc.shot, mine, 1, 8);
   }
 }
 
@@ -2380,6 +2603,14 @@ toMenu.addEventListener('keydown', e => {
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); startMenuHold(); }
 });
 toMenu.addEventListener('contextmenu', e => e.preventDefault());
+// Fullscreen tab: top left, main menu only.
+const fullTab = document.getElementById('full');
+fullTab.addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else (document.documentElement.requestFullscreen || (() => {})).call(document.documentElement).catch(() => {});
+});
+document.addEventListener('fullscreenchange', () => { fullTab.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; placeFull(); });
+function placeFull() { fullTab.hidden = mode !== 'menu'; }
 document.getElementById('again').addEventListener('click', () => goTo(mode));
 
 function startWin(team) {
@@ -2402,15 +2633,6 @@ function landWin() {
   scatterLetters();
 }
 
-// ---- Testing: award a goal without playing it -----------------------------
-const testButtons = [...document.querySelectorAll('#testing button')];
-const noGoalNow = () => mode === 'menu' || placing() || Boolean(celebration || win);
-for (const button of testButtons) {
-  button.addEventListener('click', () => {
-    if (!noGoalNow()) scoreGoal(button.dataset.team === LEFT ? 'right' : 'left');   // LEFT scores on the right
-  });
-}
-
 function showScreen(next) {
   mode = next;
   win = scorer = null;
@@ -2425,6 +2647,7 @@ function showScreen(next) {
   show('menu', next === 'menu');
   show('score', next !== 'menu');
   show('back', next !== 'menu');
+  placeFull();
   show('testing', next === 'playground');
   const tab = document.getElementById('back');   // back in place for next time
   tab.getAnimations().forEach(a => a.cancel());
@@ -2434,6 +2657,7 @@ function showScreen(next) {
   show('readyRed', next !== 'bot');   // the bot is always ready
   show('after', false);
   clearTimeout(winTimer);
+  pgCalc = null;
   resetBackdrop();
   document.body.classList.toggle('alpha', next === 'bot' && BOT_LEVEL === 'alpha');
   resetAlpha();
@@ -2441,7 +2665,7 @@ function showScreen(next) {
   botTag.style.translate = '';
   if (next === 'bot') {
     const name = levelTabs.find(b => b.dataset.level === BOT_LEVEL).textContent;
-    botTag.textContent = BOT_LEVEL === 'alpha' ? name : `${name} Bot`;
+    botTag.textContent = botTag.dataset.text = BOT_LEVEL === 'alpha' ? name : `${name} Bot`;
     botTag.style.background = LEVELS[BOT_LEVEL].tab;
     botTag.style.color = LEVELS[BOT_LEVEL].ink;
   }
@@ -2458,7 +2682,7 @@ function showScreen(next) {
     document.getElementById('status').textContent = statusLabel();
   }
   resize();
-  if (next === 'menu') { scatterLetters(); render(); }
+  if (next === 'menu') { settleLetters(); render(); }
 }
 
 // 0.5 s to black, switch pages while nothing can be seen, then 0.5 s back.
@@ -2533,12 +2757,13 @@ function frame(time) {
     spin = (time / 1600) % (Math.PI * 2);
     updateBanner();
     updateBot(dt);
+    showBotLoad();
+    updatePgBot();
     if (win) {
       win.t += dt;
       if (win.t >= DROP_TIME) landWin();
     }
   }
-  for (const button of testButtons) button.disabled = noGoalNow();
   updateAlpha(dt);
   if (mode === 'bot' && BOT_LEVEL === 'alpha') botTag.style.translate = jitter();
   render();
