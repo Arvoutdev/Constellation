@@ -303,6 +303,7 @@
     <h2>Settings</h2>
     <div class="setRow">
       <button id="fullBtn" type="button">Fullscreen</button>
+      <button id="qualBtn" type="button">Resolution: Full</button>
       <label class="sheetCheck"><input type="checkbox" id="muteBox"> Mute sounds</label>
       <label class="sheetCheck" id="alphaLabel"><input type="checkbox" id="alphaOff"> Disable Alpha</label>
       <button id="testBtn" type="button" hidden>Test sounds</button>   <!-- hidden for now -->
@@ -353,6 +354,12 @@
 <script>
 const canvas = document.getElementById('game');
 let ctx = canvas.getContext('2d');
+// Render resolution: 1 draws at the screen's full pixel density; lower values draw fewer
+// pixels and let the browser stretch them, which is much lighter on a phone.
+const QUALITIES = [['Full', 1], ['Medium', .7], ['Low', .5]];
+let qualityIndex = 0;
+try { qualityIndex = Math.min(Math.max(parseInt(localStorage.getItem('soccerPoolQuality'), 10) || 0, 0), QUALITIES.length - 1); } catch (e) {}
+function renderDpr() { return (window.devicePixelRatio || 1) * QUALITIES[qualityIndex][1]; }
 
 // World coordinates match the reference screenshot.
 const FIELD = { left: 93, top: 167, right: 93 + 1250, bottom: 832 };
@@ -384,10 +391,11 @@ const pucks = [LEFT, RIGHT].flatMap(team => FORMATION.map(([x, dy, keeper = fals
   y: CY + dy,
   r: keeper ? KEEPER_R : R,
   vx: 0, vy: 0,
+  clearX: NaN, clearY: NaN,   // where it was last found clear of the walls (search speed-up)
   angle: 0, av: 0   // rotation and angular velocity (radians)
 })));
 // scored: 0, or the goal ('left' / 'right') the ball is fully inside
-const ball = { x: CX, y: CY, r: 17, vx: 0, vy: 0, isBall: true, scored: 0 };
+const ball = { x: CX, y: CY, r: 17, vx: 0, vy: 0, clearX: NaN, clearY: NaN, isBall: true, scored: 0 };
 let spin = 0;   // rotation of the dashed rings, in radians
 
 function rect(x, y, w, h, color) {
@@ -464,7 +472,7 @@ function courtShape(grow = 0) {
 function drawCourtShadow() {
   ctx.save();
   ctx.translate(7, 8);
-  courtShape(4 * (window.devicePixelRatio || 1) / view.scale);   // outline included
+  courtShape(4 * renderDpr() / view.scale);   // outline included
   ctx.fillStyle = 'rgba(0,0,0,.22)';
   ctx.fill();
   ctx.restore();
@@ -474,7 +482,7 @@ function drawCourtOutline() {
   courtShape();
   ctx.strokeStyle = '#000';
   // 4 screen pixels show, matching the score tab's border (the other half is hidden)
-  ctx.lineWidth = 8 * (window.devicePixelRatio || 1) / view.scale;
+  ctx.lineWidth = 8 * renderDpr() / view.scale;
   ctx.stroke();
 }
 
@@ -532,22 +540,26 @@ function drawPuck(p) {
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.angle);
-  if (p.keeper) {
-    const t = 24;
-    const pts = [0, 1, 2].map(i => {
-      const a = -Math.PI / 2 + i * Math.PI * 2 / 3;
-      return [Math.cos(a) * t, Math.sin(a) * t];
-    });
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 5;
-    polygon(pts, '#fff');
-    ctx.stroke();
-  } else {
-    drawStar(0, 0, 17, 8);
-  }
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = ctx.fillStyle = '#fff';
+  const shape = p.keeper ? KEEPER_MARK : STAR_MARK;
+  ctx.lineWidth = p.keeper ? 5 : 3;
+  ctx.fill(shape);
+  ctx.stroke(shape);
   ctx.restore();
 }
+// the emblem on each piece, built once
+const KEEPER_MARK = new Path2D(), STAR_MARK = new Path2D();
+[0, 1, 2].forEach(i => {
+  const a = -Math.PI / 2 + i * Math.PI * 2 / 3;
+  KEEPER_MARK[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 24, Math.sin(a) * 24);
+});
+KEEPER_MARK.closePath();
+for (let i = 0; i < 10; i++) {
+  const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 8 : 17;
+  STAR_MARK[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+}
+STAR_MARK.closePath();
 
 // Rotating dashed ring. Rings are drawn before any piece, so they never cover one.
 function drawRing(p, color = '#000') {
@@ -724,8 +736,8 @@ for (const input of inputs) input.addEventListener('input', () => loadSettings(f
 
 const bodies = [ball, ...pucks];
 const kind = b => b.isBall ? 'ball' : b.keeper ? 'goalie' : 'bouncer';
-const weight = b => settings[kind(b) + 'Weight'];
-const drag = b => settings[kind(b) + 'Drag'];
+const weight = b => settings[b.isBall ? 'ballWeight' : b.keeper ? 'goalieWeight' : 'bouncerWeight'];
+const drag = b => settings[b.isBall ? 'ballDrag' : b.keeper ? 'goalieDrag' : 'bouncerDrag'];
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 
 // Bouncers and goalies can rotate; the ball keeps its rolling pattern instead.
@@ -1333,15 +1345,19 @@ const TICK = 1 / 120;
 
 function simulate(list, dt) {
   // small sub-steps so fast bodies can't pass through each other
-  const fastest = Math.max(...list.map(b => Math.hypot(b.vx, b.vy)));
+  let fastest = 0;
+  for (const b of list) { const v = Math.hypot(b.vx, b.vy); if (v > fastest) fastest = v; }
   const n = clamp(Math.ceil(fastest * dt / 8), 1, 60);
   const h = dt / n;
 
   for (let k = 0; k < n; k++) {
+    const slowBall = Math.exp(-settings.ballDrag * DRAG_RATE * h);
+    const slowGoalie = Math.exp(-settings.goalieDrag * DRAG_RATE * h);
+    const slowBouncer = Math.exp(-settings.bouncerDrag * DRAG_RATE * h);
     for (const b of list) {
       b.x += b.vx * h;
       b.y += b.vy * h;
-      const slow = Math.exp(-drag(b) * DRAG_RATE * h);
+      const slow = b.isBall ? slowBall : b.keeper ? slowGoalie : slowBouncer;
       b.vx *= slow;
       b.vy *= slow;
       if (canSpin(b)) {
@@ -1350,13 +1366,24 @@ function simulate(list, dt) {
       }
     }
     for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (a.tween) continue;
       for (let j = i + 1; j < list.length; j++) {
-        if (!list[i].tween && !list[j].tween) collide(list[i], list[j]);
+        const c = list[j];
+        if (c.tween) continue;
+        const dx = c.x - a.x, dy = c.y - a.y, reach = a.r + c.r;
+        if (dx * dx + dy * dy >= reach * reach) continue;   // too far apart to touch
+        collide(a, c);
       }
     }
     for (const b of list) {
       if (b.tween) continue;
-      bounceOffWalls(b);
+      // a body that hasn't moved since it was last found clear of the walls still is
+      if (!(b.vx === 0 && b.vy === 0 && b.clearX === b.x && b.clearY === b.y)) {
+        const x = b.x, y = b.y;
+        bounceOffWalls(b);
+        if (b.x === x && b.y === y) { b.clearX = x; b.clearY = y; }
+      }
       if (b.isBall) holdInGoal(b);
     }
   }
@@ -1764,7 +1791,7 @@ const STEPS = 8;   // brightness levels; squares of one level are filled togethe
 function drawBackdrop() {
   const color = surroundColor();
   if (!alphaGame()) { rect(0, 0, canvas.width, canvas.height, color); return; }
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = renderDpr();
   const t = performance.now() / 1000;
   const size = Math.round(SQUARE * dpr), cell = size + Math.floor(GAP * dpr), sunk = Math.round(t * SINK * dpr);
   rect(0, 0, canvas.width, canvas.height, '#000');
@@ -2000,7 +2027,7 @@ const DRAG_PADDING = 20;   // CSS pixels spare beyond a full-power drag
 // As large as possible while a piece against any edge can still be pulled to
 // full power without leaving the window, and the board stays clear of the tabs.
 function courtView() {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = renderDpr();
   const pad = DRAG_PADDING * dpr, W = canvas.width, H = canvas.height;
   const top = insets.top * dpr, bottom = insets.bottom * dpr;
 
@@ -2027,6 +2054,35 @@ function courtView() {
   return { scale, x: W / 2 - CX * scale, y: y - CY * scale };
 }
 
+// The parts of the court that never change are painted once and then just copied.
+// "under" is the shadow and grass; "over" is the lines, walls and goals.
+const layerCache = { key: '', under: document.createElement('canvas'), over: document.createElement('canvas'), x: 0, y: 0 };
+function courtLayers() {
+  const { scale, x, y } = view;
+  const key = [canvas.width, canvas.height, scale, x, y].join();
+  const L = layerCache;
+  if (L.key === key) return L;
+  const wx0 = FIELD.left - GOAL.depth - WALL - 14, wx1 = FIELD.right + GOAL.depth + WALL + 18;
+  const wy0 = FIELD.top - WALL - 14, wy1 = FIELD.bottom + WALL + 18;
+  const x0 = Math.max(0, Math.floor(x + wx0 * scale)), x1 = Math.min(canvas.width, Math.ceil(x + wx1 * scale));
+  const y0 = Math.max(0, Math.floor(y + wy0 * scale)), y1 = Math.min(canvas.height, Math.ceil(y + wy1 * scale));
+  L.x = x0; L.y = y0; L.key = key;
+  const main = ctx;
+  for (const name of ['under', 'over']) {
+    const c = L[name];
+    c.width = Math.max(1, x1 - x0); c.height = Math.max(1, y1 - y0);
+    ctx = c.getContext('2d');
+    ctx.setTransform(scale, 0, 0, scale, x - x0, y - y0);
+    if (name === 'under') { drawCourtShadow(); drawGrass(); }
+    else {
+      drawMarkings(); drawCourtOutline(); drawWalls();
+      drawGoal(COLORS[LEFT], false); drawGoal(COLORS[RIGHT], true);
+    }
+  }
+  ctx = main;
+  return L;
+}
+
 function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawBackdrop();
@@ -2036,14 +2092,25 @@ function draw() {
   if (win) view.y += Math.pow(2, 10 * Math.min(win.t / DROP_TIME, 1) - 10) * canvas.height;   // exponential ease-in
   ctx.setTransform(scale, 0, 0, scale, view.x, view.y);
 
-  drawCourtShadow();
-  drawGrass();
-  drawZones();
-  drawMarkings();
-  drawCourtOutline();
-  drawWalls();
-  drawGoal(COLORS[LEFT], false);
-  drawGoal(COLORS[RIGHT], true);
+  if (win) {   // the court is sliding away: no point caching
+    drawCourtShadow();
+    drawGrass();
+    drawZones();
+    drawMarkings();
+    drawCourtOutline();
+    drawWalls();
+    drawGoal(COLORS[LEFT], false);
+    drawGoal(COLORS[RIGHT], true);
+  } else {
+    const layers = courtLayers();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(layers.under, layers.x, layers.y);
+    ctx.setTransform(scale, 0, 0, scale, view.x, view.y);
+    drawZones();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(layers.over, layers.x, layers.y);
+    ctx.setTransform(scale, 0, 0, scale, view.x, view.y);
+  }
   drawTrail();
   drawAim();
   drawBotThoughts();
@@ -2148,7 +2215,7 @@ const WIN_DROP = SPACING * 1.5;   // the winner's text sits one goalie place low
 const MENU_SCALE = 0.35 * 1.4;
 
 function menuView() {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = renderDpr();
   const height = canvas.height - 80 * dpr;   // room for the button
   // normally a fixed size, but on a small screen (a phone on its side) it shrinks to fit
   const fit = Math.min((height / dpr) * .96 / lettering.h, canvas.width / dpr * .96 / lettering.w);
@@ -2278,7 +2345,7 @@ const STRIPE_SECONDS = 2.5;   // time for the menu stripes to move one stripe wi
 
 function drawMenu() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const stripe = MENU_STRIPE * (window.devicePixelRatio || 1);   // mowing stripes, fixed width
+  const stripe = MENU_STRIPE * renderDpr();   // mowing stripes, fixed width
   // they drift left, repeating every light + dark pair
   const shift = (performance.now() / 1000 / STRIPE_SECONDS % 2) * stripe;
   for (let i = 0; i * stripe - shift < canvas.width; i++) {
@@ -2598,6 +2665,8 @@ function* thinkAbout(truth, team, level, scope) {
       if (goals >= 3) break;
     }
     if (goals) option.value -= 4000 + 1000 * goals;
+    // the list is best-first, so once one finalist survives the replies, none after it can beat it
+    else if (level.pickFrom === 1) break;
   }
 
   const choices = (finalists.length ? finalists.sort((a, b) => b.value - a.value) : tried)
@@ -3003,7 +3072,7 @@ function fitSpeech() {
   let size = clamp(innerWidth * .025, 21, 32);
   alphaSpeech.style.fontSize = size + 'px';
   if (win) { if (innerHeight < 520) alphaSpeech.style.fontSize = '15px'; return; }   // the court has gone
-  const v = courtView(), dpr = window.devicePixelRatio || 1;
+  const v = courtView(), dpr = renderDpr();
   if (innerHeight < 520) {   // a phone on its side: the free room is beside the court, not under it
     const courtRight = (v.x + (FIELD.right + GOAL.depth + WALL) * v.scale) / dpr + 8;
     alphaSpeech.style.maxWidth = Math.max(110, innerWidth - courtRight - 10) + 'px';
@@ -3111,7 +3180,7 @@ function drawAlpha(dt) {
   const goal = FACES[guy.mood], ease = 1 - Math.exp(-14 * dt);
   guy.shape.forEach((v, i) => { guy.shape[i] = v + (goal[i] - v) * ease; });
 
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = renderDpr();
   // only as tall as the face is right now, so brows take room only while he has them
   let top = 0;
   for (let n = 0; n < guy.shape.length; n += 8) {
@@ -3277,6 +3346,15 @@ function shatter(el) {
   requestAnimationFrame(fall);
 }
 
+const qualBtn = document.getElementById('qualBtn');
+const showQuality = () => { qualBtn.textContent = 'Resolution: ' + QUALITIES[qualityIndex][0]; };
+showQuality();
+qualBtn.addEventListener('click', () => {
+  qualityIndex = (qualityIndex + 1) % QUALITIES.length;
+  try { localStorage.setItem('soccerPoolQuality', String(qualityIndex)); } catch (e) {}
+  showQuality();
+  resize();
+});
 muteBox.checked = sfx.muted;
 muteBox.addEventListener('change', () => sfx.setMuted(muteBox.checked));
 document.getElementById('testBtn').addEventListener('click', () => showSettingsView('test'));
@@ -3442,7 +3520,7 @@ function resize() {
     insets.bottom = versus() ? (window.innerHeight < 520 ? 40 : 50)   // room for the ready / turn tabs
       : window.innerHeight - document.getElementById('status').getBoundingClientRect().top;
   }
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = renderDpr();
   canvas.width = Math.round(canvas.clientWidth * dpr);
   canvas.height = Math.round(canvas.clientHeight * dpr);
   render();
