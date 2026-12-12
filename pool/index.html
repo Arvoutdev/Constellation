@@ -63,14 +63,85 @@
   #settings, #controls { pointer-events: none; }
   #settings .group, #controls button { pointer-events: auto; }
   /* Main menu: hold to fill it back to white from left to right */
-  #full[hidden] { display: none; }
-  #full { position: fixed; top: -18px; left: 8px; z-index: 2; padding: 30px 12px 8px; border: 4px solid #000; border-radius: 0 0 14px 14px;
+  #recap { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 2vh 2vw; background: rgba(0,0,0,.55); }
+  #recap[hidden] { display: none; }
+  #recapPanel { width: min(940px, 100%); max-height: 96vh; overflow: auto; background: #fff; color: #000; border: 4px solid #000; border-radius: 14px;
+                box-shadow: 5px 6px 0 rgba(0,0,0,.22); padding: 18px 24px 20px; font: 600 15px/1.35 system-ui, sans-serif; }
+  #recapPanel h2, #recapPanel h3 { font-family: Dotfont, system-ui, sans-serif; font-weight: 400; margin: 0; text-align: center; }
+  #recapPanel h2 { font-size: clamp(28px, 4vw, 44px); }
+  #recapPanel h3 { font-size: 22px; margin: 18px 0 6px; padding-top: 10px; border-top: 3px solid #000; }
+  #recapPanel .final { text-align: center; font: 400 clamp(26px, 3.6vw, 40px)/1.1 Dotfont, system-ui, sans-serif; margin: 6px 0 4px; }
+  #recapPanel .sub { text-align: center; opacity: .7; margin-bottom: 4px; }
+  #recapPanel .blue { color: #00a8d6; } #recapPanel .red { color: #e8453c; }
+  #recapPanel .row { display: grid; grid-template-columns: 74px 1fr 190px 1fr 74px; align-items: center; gap: 8px; padding: 3px 0; }
+  #recapPanel .row .label { text-align: center; font-size: 14px; }
+  #recapPanel .row .num { font-variant-numeric: tabular-nums; text-align: center; opacity: .75; }
+  #recapPanel .row .num.best { opacity: 1; font-weight: 800; }
+  #recapPanel .bar { height: 14px; display: flex; background: rgba(0,0,0,.08); border-radius: 7px; overflow: hidden; }
+  #recapPanel .bar.left { justify-content: flex-end; }
+  #recapPanel .bar i { display: block; height: 100%; border-radius: 7px; }
+  #recapPanel .names { display: grid; grid-template-columns: 1fr 1fr; font: 400 22px Dotfont, system-ui, sans-serif; margin-top: 12px; }
+  #recapPanel .names span:first-child { text-align: left; } #recapPanel .names span:last-child { text-align: right; }
+  #recapPanel .goals { margin: 0; padding: 0; list-style: none; }
+  #recapPanel .goals li { padding: 3px 0; }
+  #recapPanel .goals b { display: inline-block; min-width: 46px; }
+  #recapPanel .totals { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; }
+  #recapPanel .totals span { white-space: nowrap; }
+  #recapClose { display: block; margin: 16px auto 0; padding: 8px 26px; border: 4px solid #000; border-radius: 14px; background: #fff; color: #000;
+                font: 400 20px Dotfont, system-ui, sans-serif; cursor: pointer; box-shadow: 5px 6px 0 rgba(0,0,0,.22); }
+  #recapClose:hover { background: #000; color: #fff; }
+  body.alpha #recapPanel { background: #000; color: #ff2d20; border-color: #fff; box-shadow: 5px 6px 0 #fff; }
+  body.alpha #recapPanel h3 { border-top-color: #ff2d20; }
+  body.alpha #recapPanel .blue { color: #00c3f2; } body.alpha #recapPanel .red { color: #ff5f57; }
+  body.alpha #recapPanel .bar { background: rgba(255,255,255,.14); }
+  body.alpha #recapClose { background: #000; color: #ff2d20; border-color: #fff; box-shadow: 5px 6px 0 #fff; }
+  body.alpha #recapClose:hover { background: #5c0000; }
+  @media (max-width: 700px), (max-height: 520px) {
+    #recap { padding: 6px; }
+    #recapPanel { padding: 8px 12px 12px; font-size: 12px; border-width: 3px; }
+    #recapPanel h2 { font-size: 24px; }
+    #recapPanel h3 { font-size: 16px; margin: 10px 0 3px; padding-top: 6px; border-top-width: 2px; }
+    #recapPanel .final { font-size: 24px; margin: 2px 0; }
+    #recapPanel .names { font-size: 15px; margin-top: 6px; }
+    #recapPanel .row { grid-template-columns: 40px 1fr 128px 1fr 40px; gap: 5px; padding: 1px 0; }
+    #recapPanel .row .label { font-size: 11px; line-height: 1.15; }
+    #recapPanel .bar { height: 8px; }
+    #recapPanel .goals li { padding: 1px 0; }
+    #recapPanel .totals { gap: 2px 14px; }
+    #recapClose { margin-top: 10px; padding: 5px 20px; font-size: 16px; border-width: 3px; }
+  }
+  #settingsTab[hidden] { display: none; }
+    #settingsSheet { position: fixed; left: 50%; bottom: 0; z-index: 7; width: min(760px, 100vw);
+    transform: translate(-50%, 110%); transition: transform .35s cubic-bezier(.7, 0, .84, 0), visibility 0s .35s; visibility: hidden;
+    background: #fff; color: #000; border: 4px solid #000; border-bottom: 0; border-radius: 14px 14px 0 0;
+    padding: 14px 20px 22px; box-shadow: 5px 6px 0 rgba(0,0,0,.22); text-align: center; }
+  #settingsSheet.open { transform: translate(-50%, 0); visibility: visible; transition: transform .35s cubic-bezier(.16, 1, .3, 1); }
+  #settingsSheet h2 { margin: 0 0 12px; font: 400 clamp(26px, 4vw, 38px) Dotfont, system-ui, sans-serif; }
+  #settingsSheet [hidden] { display: none; }
+  #settingsSheet .setRow { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
+  #settingsSheet button, #muteLabel { padding: 10px 20px; border: 4px solid #000; border-radius: 14px; background: #fff; color: #000;
+    font: 400 clamp(17px, 2.2vw, 22px) Dotfont, system-ui, sans-serif; cursor: pointer; box-shadow: 4px 5px 0 rgba(0,0,0,.22); }
+  #muteLabel { display: inline-flex; align-items: center; gap: 10px; user-select: none; }
+  #muteLabel input { width: 22px; height: 22px; accent-color: #000; cursor: pointer; }
+  @media (hover: hover) { #settingsSheet button:hover, #muteLabel:hover { background: #000; color: #fff; } }
+  #settingsSheet button:active { transform: translateY(3px); }
+  #testGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  #testGrid button { padding: 8px 10px; font-size: clamp(14px, 1.7vw, 18px); }
+  #testGrid button.now { background: #000; color: #fff; }
+  #muteNote { margin: 12px 0 0; font: 600 14px system-ui, sans-serif; color: #c0332b; }
+  /* a folder tab like the bot levels: it sits over the sheet's top border so the two join */
+  #setClose { position: absolute; right: 22px; bottom: 100%; margin: 0; padding: 8px 22px 10px; border-bottom: 0 !important;
+    border-radius: 16px 16px 0 0 !important; box-shadow: none !important; transition: padding .1s; }
+  @media (hover: hover) { #settingsSheet #setClose:hover { background: #fff; color: #000; padding-top: 14px; } }
+  #settingsSheet #setClose:active { transform: none; }
+  #settingsSheet { padding-bottom: 26px; }
+  #settingsTab { position: fixed; top: -18px; left: 8px; z-index: 2; padding: 30px 12px 8px; border: 4px solid #000; border-radius: 0 0 14px 14px;
           background: #fff; color: #000; font: clamp(12px, 1.6vw, 16px)/1.2 Dotfont, system-ui, sans-serif; cursor: pointer;
           box-shadow: 5px 6px 0 rgba(0,0,0,.22); transition: transform .12s ease-out, background-color .12s, color .12s; }
-  @media (hover: hover) { #full:hover { transform: translateY(6px); background: #000; color: #fff; } }
-  #full:active { transform: translateY(-6px); }
-  body.alpha #full { border-color: #fff; background: #000; color: #ff2d20; }
-  @media (hover: hover) { body.alpha #full:hover { background: #5c0000; } }
+  @media (hover: hover) { #settingsTab:hover { transform: translateY(6px); background: #000; color: #fff; } }
+  #settingsTab:active { transform: translateY(-6px); }
+  body.alpha #settingsTab { border-color: #fff; background: #000; color: #ff2d20; }
+  @media (hover: hover) { body.alpha #settingsTab:hover { background: #5c0000; } }
   #back { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   /* it hangs from the top, so it pops out downward and presses upward */
   #back { position: fixed; top: -18px; left: 8px; z-index: 2; max-width: 22vw; padding-top: 32px; padding-bottom: 14px;
@@ -170,11 +241,34 @@
   /* black, white and red only for ALPHA MODE */
   #choice.alpha button { border-color: #fff; background: #000; color: #ff2d20; box-shadow: 5px 6px 0 rgba(255,255,255,.5); }
   @media (hover: hover) { #choice.alpha button:hover { background: #5c0000; color: #ff2d20; } }
+  /* short screens (a phone on its side): smaller tabs and controls so the court gets the room */
+  @media (max-height: 520px) {
+    #menu button, #choice button, #after button, #controls button, #ready button {
+      padding: 9px clamp(8px, 1.6vw, 20px) 22px; font-size: clamp(11px, 4.6vh, 20px); border-width: 3px; }
+    #back { padding: 24px clamp(8px, 1.4vw, 16px) 7px; font-size: clamp(11px, 4.2vh, 18px); border-width: 3px; }
+    #botTag { padding: 24px clamp(6px, 1.4vw, 16px) 7px; font-size: clamp(9px, 4vh, 18px); border-width: 3px; }
+    #testing button { padding: 22px 8px 6px; font-size: clamp(10px, 3.6vh, 15px); border-width: 3px; }
+    #score { padding: 22px 22px 5px; font-size: 24px; border-width: 3px; }
+    #banner { padding: 9px 8px 22px; font-size: clamp(12px, 4.8vh, 22px); border-width: 3px; width: min(300px, 60vw); }
+    #settings { font-size: 11px; gap: 4px; margin: 4px 6px 6px; }
+    #settings .group { padding: 4px 7px; gap: 3px; }
+    #settings input { width: 44px; padding: 2px 4px; }
+    #settings input[type=checkbox] { width: 15px; height: 15px; }
+    #settings label.check { min-height: 18px; }
+    #status { font-size: 12px; margin-top: 2px; }
+    /* Alpha lives in the strip beside the court, with his words above his face */
+    #alphaGuy { flex-direction: column; align-items: flex-end; gap: 0; bottom: 44px; right: 6px; }
+    #alphaFace { width: 62px; }
+    #alphaSpeech { margin-bottom: 4px; font-size: 16px; line-height: 1.15; }
+    #settingsSheet { padding-top: 8px; }
+    #settingsSheet h2 { font-size: 22px; margin-bottom: 8px; }
+    #settingsSheet button, #muteLabel { padding: 6px 14px; }
+  }
 </style>
 </head>
 <body>
 <h1 class="sr-only">Soccer Pool</h1>
-<button id="full" type="button">Fullscreen</button>
+<button id="settingsTab" type="button">Settings</button>
 <button id="back" type="button" hidden title="Hold to return">Main menu<span class="fill" aria-hidden="true">Main menu</span></button>
 <div id="testing" hidden><button id="pgLevel" type="button">No Bot</button><button id="pgShow" type="button">Show Bot Move</button></div>
 <div id="score" role="status" hidden><span id="blueScore">0</span><span class="dash">-</span><span id="redScore">0</span></div>
@@ -200,8 +294,26 @@
 <div id="botTag" hidden></div>
 <div id="alphaGuy" hidden><div id="alphaSpeech" role="status"></div><canvas id="alphaFace" aria-label="Alpha"></canvas></div>
 <div id="after" hidden>
-  <button id="toMenu" type="button" title="Hold to return">Main menu<span class="fill" aria-hidden="true">Main menu</span></button><button id="again" type="button">Play again</button>
+  <button id="toMenu" type="button" title="Hold to return">Main menu<span class="fill" aria-hidden="true">Main menu</span></button><button id="recapBtn" type="button">Show recap</button><button id="again" type="button">Play again</button>
 </div>
+<div id="settingsSheet" inert>
+  <div id="setMain">
+    <h2>Settings</h2>
+    <div class="setRow">
+      <button id="fullBtn" type="button">Fullscreen</button>
+      <label id="muteLabel"><input type="checkbox" id="muteBox"> Mute sounds</label>
+      <button id="testBtn" type="button" hidden>Test sounds</button>   <!-- hidden for now -->
+    </div>
+  </div>
+  <div id="setTest" hidden>
+    <h2>Test sounds</h2>
+    <div id="testGrid"></div>
+    <div class="setRow"><button id="playAll" type="button">Play all</button><button id="testBack" type="button">Back</button></div>
+  </div>
+  <p id="muteNote" hidden>Sounds are muted: untick Mute sounds to hear these.</p>
+  <button id="setClose" type="button">Close</button>
+</div>
+<div id="recap" hidden><div id="recapPanel" role="dialog" aria-label="Match recap"></div></div>
 <div id="banner" role="status" hidden></div>
 <div id="fade" aria-hidden="true"></div>
 <div id="menu">
@@ -635,9 +747,306 @@ function grip(a, b, nx, ny, jn) {
   }
 }
 
-function hitWall(b, nx, ny) {   // (nx, ny) points into the wall
+// ---- Sounds ------------------------------------------------------------------
+// Everything is synthesised with Web Audio, so there are no files to load.
+const sfx = (() => {
+  let ac = null, out = null, noiseBuf = null, muted = false;
+  const last = {}, live = new Set();
+  try { muted = localStorage.getItem('soccerPoolMuted') === '1'; } catch (e) {}
+  const ready = () => {
+    if (!ac) {
+      try {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        out = ac.createGain(); out.gain.value = .6;
+        const squash = ac.createDynamicsCompressor();
+        out.connect(squash); squash.connect(ac.destination);
+        noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      } catch (e) { ac = null; }
+    }
+    if (ac && ac.state === 'suspended') ac.resume();
+    return ac;
+  };
+  // a sound plays unless muted, or it is repeating too fast
+  const ok = (name, gap = 0) => {
+    if (muted || !ready()) return false;
+    const now = performance.now();
+    if (last[name] && now - last[name] < gap) return false;
+    last[name] = now;
+    return true;
+  };
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function tone({ f, to, dur = .1, type = 'sine', vol = .2, at = 0, attack = .004 }) {
+    const t0 = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t0);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    g.gain.setValueAtTime(.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(vol, .0002), t0 + attack);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    o.connect(g); g.connect(out);
+    o.start(t0); o.stop(t0 + dur + .03);
+    live.add(o); o.onended = () => live.delete(o);
+    return { o, g, t0 };
+  }
+  function noise({ dur = .1, vol = .2, f = 1000, to, q = 1, type = 'bandpass', at = 0, swell = 0 }) {
+    const t0 = ac.currentTime + at, src = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noiseBuf; src.loop = true;
+    fl.type = type; fl.Q.value = q;
+    fl.frequency.setValueAtTime(f, t0);
+    if (to) fl.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    g.gain.setValueAtTime(.0001, t0);
+    if (swell) g.gain.exponentialRampToValueAtTime(vol, t0 + dur * swell);
+    else g.gain.exponentialRampToValueAtTime(vol, t0 + .004);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    src.connect(fl); fl.connect(g); g.connect(out);
+    src.start(t0); src.stop(t0 + dur + .03);
+    live.add(src); src.onended = () => live.delete(src);
+  }
+  const notes = (list, o) => list.forEach(([f, at, dur]) => tone({ f, at, dur, ...o }));
+  const C5 = 523, E5 = 659, G5 = 784, C6 = 1047, E6 = 1319, G6 = 1568;
+
+  const api = {
+    launch(power = .5, deep = false) {   // whoosh: higher and louder the harder the shot; goalies are lower
+      if (!ok('launch', 40)) return;
+      const k = deep ? .55 : 1;
+      noise({ dur: .16 + .14 * power, vol: .12 + .3 * power, f: 350 * k, to: (700 + 3200 * power) * k, q: 1.2 });
+      tone({ f: 150 * k, to: 55 * k, dur: .12 + (deep ? .06 : 0), vol: .12 + .18 * power });
+    },
+    clack(v = .5, deep = false) {        // piece against piece
+      if (!ok('clack', 25)) return;
+      const k = deep ? .55 : 1;
+      tone({ f: rand(480, 560) * k, to: 330 * k, dur: .07 + (deep ? .04 : 0), type: 'triangle', vol: .06 + .3 * v });
+      noise({ dur: .03, vol: .05 + .15 * v, f: 3200 * k, type: deep ? 'bandpass' : 'highpass' });
+    },
+    tap(v = .5, deep = false) {          // piece against the ball
+      if (!ok('tap', 25)) return;
+      const k = deep ? .55 : 1;
+      tone({ f: rand(850, 950) * k, to: 600 * k, dur: .06 + (deep ? .03 : 0), vol: .06 + .25 * v });
+      noise({ dur: .025, vol: .04 + .12 * v, f: 2400 * k, type: deep ? 'bandpass' : 'highpass' });
+    },
+    wall(v = .5) {         // ball against a wall
+      if (!ok('wall', 40)) return;
+      tone({ f: 170, to: 80, dur: .12, type: 'triangle', vol: .08 + .3 * v });
+      noise({ dur: .06, vol: .04 + .12 * v, f: 700, type: 'lowpass' });
+    },
+    post(v = .5) {         // ball against a goalpost
+      if (!ok('post', 60)) return;
+      tone({ f: 1320, dur: .45, vol: .05 + .16 * v });
+      tone({ f: 1980, dur: .3, vol: .03 + .1 * v });
+      tone({ f: 540, to: 500, dur: .2, vol: .04 + .1 * v });
+    },
+    goal() {               // net rustle, crowd, a little fanfare
+      if (!ok('goal')) return;
+      noise({ dur: .55, vol: .16, f: 3500, type: 'highpass', swell: .2 });
+      noise({ dur: 1.8, vol: .22, f: 900, to: 1400, q: .7, swell: .35, at: .1 });
+      notes([[C5, .05, .18], [E5, .17, .18], [G5, .29, .5]], { type: 'triangle', vol: .13 });
+    },
+    cancel() {
+      if (!ok('cancel', 60)) return;
+      tone({ f: 320, to: 190, dur: .07, vol: .12 });
+    },
+    slide() {              // pieces gliding home
+      if (!ok('slide', 150)) return;
+      noise({ dur: .45, vol: .1, f: 250, to: 1100, q: 1.5, swell: .5 });
+    },
+    hover() {
+      if (!ok('hover', 30)) return;
+      tone({ f: 1800, dur: .025, vol: .05 });
+    },
+    press() {
+      if (!ok('press', 40)) return;
+      tone({ f: 640, to: 380, dur: .09, type: 'triangle', vol: .18 });
+      noise({ dur: .02, vol: .08, f: 2500, type: 'highpass' });
+    },
+    hold(ms = 400) {       // rises while a hold button fills; stop() cuts it short
+      if (muted || !ready()) return { stop() {} };
+      const { o, g } = tone({ f: 200, to: 800, dur: ms / 1000, vol: .08, attack: .05 });
+      return { stop() { try { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(.0001, ac.currentTime, .02); o.stop(ac.currentTime + .1); } catch (e) {} } };
+    },
+    knock(v = .5) {        // title pieces bumping
+      if (!ok('knock', 50)) return;
+      tone({ f: rand(280, 340), to: 190, dur: .07, type: 'triangle', vol: .05 + .22 * v });
+      noise({ dur: .03, vol: .03 + .08 * v, f: 1500 });
+    },
+    chime() {              // the turn passes
+      if (!ok('chime', 300)) return;
+      notes([[G5, 0, .28], [C6, .1, .45]], { vol: .11 });
+    },
+    win() {
+      if (!ok('win')) return;
+      notes([[C5, 0, .2], [E5, .14, .2], [G5, .28, .2], [C6, .42, .25]], { type: 'triangle', vol: .15 });
+      notes([[C6, .65, 1], [E6, .65, 1], [G6, .65, 1]], { type: 'triangle', vol: .09 });
+    },
+    alphaWin() {           // low and unfriendly
+      if (!ok('win')) return;
+      notes([[147, 0, .55], [110, .3, .55], [87, .6, 1.1]], { type: 'sawtooth', vol: .12 });
+      noise({ dur: 1.5, vol: .08, f: 120, type: 'lowpass', swell: .3 });
+    },
+    type(mood = 'normal') { // a blip for each few letters Alpha says
+      if (!ok('type', 38)) return;
+      const k = rand(.93, 1.07);
+      if (mood === 'angrytalk') tone({ f: 240 * k, to: 200 * k, dur: .05, type: 'sawtooth', vol: .05 });
+      else if (mood === 'laughtalk') tone({ f: 700 * k, to: 900 * k, dur: .05, type: 'square', vol: .04 });
+      else if (mood === 'sadtalk') tone({ f: 360 * k, to: 280 * k, dur: .06, type: 'triangle', vol: .08 });
+      else if (mood === 'happytalk') tone({ f: 640 * k, dur: .045, type: 'square', vol: .04 });
+      else tone({ f: 520 * k, dur: .045, type: 'square', vol: .035 });
+    },
+    think() {              // faint ticking while the bot works
+      if (!ok('think', 220)) return;
+      tone({ f: Math.random() < .5 ? 1000 : 820, dur: .02, vol: .045 });
+    },
+    pop() {                // a ghost appears
+      if (!ok('pop', 60)) return;
+      tone({ f: 500, to: 1100, dur: .08, vol: .11 });
+    },
+    stopAll() { live.forEach(n => { try { n.stop(); } catch (e) {} }); live.clear(); },
+    get muted() { return muted; },
+    setMuted(on) {
+      muted = on;
+      if (on) api.stopAll();
+      try { localStorage.setItem('soccerPoolMuted', on ? '1' : '0'); } catch (e) {}
+    },
+    unlock() { if (!muted) ready(); }
+  };
+
+  // what the test sheet offers, in the order it plays them all
+  const run = (fn, n, gap) => () => { let i = 0; const id = setInterval(() => { fn(i); if (++i >= n) clearInterval(id); }, gap); };
+  api.list = [
+    { id: 'launchSoft', label: 'Launch (soft)', play: () => api.launch(.15) },
+    { id: 'launchHard', label: 'Launch (hard)', play: () => api.launch(1) },
+    { id: 'launchGoalie', label: 'Launch (goalie)', play: () => api.launch(.7, true) },
+    { id: 'clack', label: 'Piece hits piece', play: () => api.clack(.8) },
+    { id: 'clackGoalie', label: 'Goalie hits piece', play: () => api.clack(.8, true) },
+    { id: 'tap', label: 'Piece hits ball', play: () => api.tap(.8) },
+    { id: 'tapGoalie', label: 'Goalie hits ball', play: () => api.tap(.8, true) },
+    { id: 'wall', label: 'Ball hits wall', play: () => api.wall(.8) },
+    { id: 'post', label: 'Ball hits post', play: () => api.post(.9), wait: 1200 },
+    { id: 'goal', label: 'Goal', play: () => api.goal(), wait: 2200 },
+    { id: 'cancel', label: 'Cancelled aim', play: () => api.cancel() },
+    { id: 'slide', label: 'Pieces slide home', play: () => api.slide(), wait: 1000 },
+    { id: 'hover', label: 'Button hover', play: () => api.hover() },
+    { id: 'press', label: 'Button press', play: () => api.press() },
+    { id: 'hold', label: 'Menu hold', play: () => api.hold(600), wait: 1000 },
+    { id: 'knock', label: 'Title pieces knock', play: () => api.knock(.8) },
+    { id: 'chime', label: 'Turn chime', play: () => api.chime(), wait: 1000 },
+    { id: 'win', label: 'Win jingle', play: () => api.win(), wait: 2000 },
+    { id: 'alphaWin', label: 'Alpha wins', play: () => api.alphaWin(), wait: 2200 },
+    { id: 'typeNormal', label: 'Alpha talks', play: run(() => api.type('normal'), 10, 45), wait: 1200 },
+    { id: 'typeHappy', label: 'Alpha happy', play: run(() => api.type('happytalk'), 10, 45), wait: 1200 },
+    { id: 'typeAngry', label: 'Alpha angry', play: run(() => api.type('angrytalk'), 10, 45), wait: 1200 },
+    { id: 'typeLaugh', label: 'Alpha laughs', play: run(() => api.type('laughtalk'), 10, 45), wait: 1200 },
+    { id: 'typeSad', label: 'Alpha sad', play: run(() => api.type('sadtalk'), 10, 45), wait: 1200 },
+    { id: 'think', label: 'Bot thinking', play: run(() => api.think(), 6, 240), wait: 1700 },
+    { id: 'pop', label: 'Ghost appears', play: () => api.pop() }
+  ];
+  return api;
+})();
+let soundLive = false;   // true while the real table is simulated, so rehearsals stay silent
+window.addEventListener('pointerdown', () => sfx.unlock());
+// every button ticks when hovered and clicks when pressed
+document.addEventListener('pointerover', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (b && !b.disabled && e.pointerType === 'mouse' && !b.contains(e.relatedTarget)) sfx.hover();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (b && !b.disabled && b.id !== 'toMenu' && b.id !== 'back') sfx.press();
+});
+
+// ---- Match stats -----------------------------------------------------------
+// Counted only while the real table is simulated (never the bot's rehearsals).
+let statsLive = false;
+const blankTeam = () => ({
+  shots: 0, cancelled: 0, goalieShots: 0, powerSum: 0, softShots: 0, fullShots: 0,
+  waitSum: 0, waitMax: 0, aimSum: 0, aimShots: 0,
+  touches: 0, hardestBall: 0, goalieTouches: 0, blocks: 0, hitsOnOpp: 0, hitsOnOwn: 0,
+  shotsOnBall: 0, directShots: 0, bankShots: 0, endedOpp: 0, ballDist: 0, rallyMax: 0,
+  goals: 0, conceded: 0, ownGoals: 0, bestRun: 0
+});
+const newStats = () => ({
+  clock: 0, turnWait: 0, shot: null, goalsLog: [], run: { team: null, n: 0 },
+  hits: 0, hardestHit: 0, wallHits: 0, ballDist: 0, topSpeed: 0,
+  ballTime: { blue: 0, red: 0 }, teams: { blue: blankTeam(), red: blankTeam() }
+});
+let stats = newStats();
+
+function statsLaunch(puck, v) {
+  const t = stats.teams[puck.team], speed = Math.hypot(v.vx, v.vy);
+  const power = Math.min(1, speed / (Math.max(settings.maxDrag, 1) * LAUNCH_POWER * settings.launchScale));
+  t.shots++;
+  if (puck.keeper) t.goalieShots++;
+  t.powerSum += power;
+  if (power < .3) t.softShots++;
+  if (power >= .95) t.fullShots++;
+  t.waitSum += stats.turnWait;
+  t.waitMax = Math.max(t.waitMax, stats.turnWait);
+  stats.turnWait = 0;
+  stats.shot = { team: puck.team, piece: puck, power, touched: false, direct: false, chain: false, banks: 0, rally: 0, dist: 0, top: 0 };
+}
+
+function statsHit(a, b, speed) {
+  const sh = stats.shot;
+  stats.hits++;
+  stats.hardestHit = Math.max(stats.hardestHit, speed);
+  if (a.isBall || b.isBall) {
+    const p = a.isBall ? b : a, t = stats.teams[p.team];
+    t.touches++;
+    t.hardestBall = Math.max(t.hardestBall, speed);
+    if (p.keeper) t.goalieTouches++;
+    if (!sh) return;
+    if (p === sh.piece) sh.touched = sh.direct = true;
+    else if (p.team === sh.team) sh.chain = true;   // a piece it knocked into the ball
+    else t.blocks++;                                // the other side got a piece to the ball
+  } else if (sh && (a === sh.piece || b === sh.piece)) {
+    const other = a === sh.piece ? b : a;
+    stats.teams[sh.team][other.team === sh.team ? 'hitsOnOwn' : 'hitsOnOpp']++;
+  }
+}
+
+function statsWall(into) {
+  if (into < 60) return;
+  stats.wallHits++;
+  if (stats.shot) stats.shot.banks++;
+}
+
+function statsEndShot() {
+  const sh = stats.shot;
+  if (!sh) return;
+  stats.shot = null;
+  const t = stats.teams[sh.team];
+  if (sh.touched || sh.chain) t.shotsOnBall++;
+  if (sh.direct) t.directShots++;
+  if (sh.banks) t.bankShots++;
+  t.ballDist += sh.dist;
+  t.rallyMax = Math.max(t.rallyMax, sh.rally);
+  if (sh.team === 'blue' ? ball.x > CX : ball.x < CX) t.endedOpp++;   // blue attacks the right half
+}
+
+function statsGoal(team) {
+  const sh = stats.shot, t = stats.teams[team];
+  t.goals++;
+  stats.teams[team === 'blue' ? 'red' : 'blue'].conceded++;
+  const own = Boolean(sh && sh.team !== team);
+  if (own) stats.teams[sh.team].ownGoals++;
+  stats.run = stats.run.team === team ? { team, n: stats.run.n + 1 } : { team, n: 1 };
+  t.bestRun = Math.max(t.bestRun, stats.run.n);
+  stats.goalsLog.push({
+    at: stats.clock, team, own, blue: score.blue, red: score.red,
+    by: !sh || own ? '' : sh.piece.keeper ? 'goalie' : 'bouncer',
+    direct: Boolean(sh && sh.direct && !own), banks: sh ? sh.banks : 0,
+    power: sh ? sh.power : 0, speed: sh ? sh.top : 0
+  });
+  statsEndShot();
+}
+
+function hitWall(b, nx, ny, post) {   // (nx, ny) points into the wall
   const into = b.vx * nx + b.vy * ny;
   if (into <= 0) return;
+  if (soundLive && b.isBall && !b.scored && into > 50) (post ? sfx.post : sfx.wall)(Math.min(1, into / 900));
+  if (statsLive && b.isBall && !b.scored) statsWall(into);
   const inNet = b.x < FIELD.left || b.x > FIELD.right;
   // a ball that is fully in loses all its speed into the net
   const e = b.scored ? 0 : inNet ? NET_BOUNCE : BOUNCE;
@@ -705,7 +1114,7 @@ function bounceOffWalls(b) {
     if (dist >= b.r || !dist) continue;
     b.x -= dx / dist * (b.r - dist);
     b.y -= dy / dist * (b.r - dist);
-    hitWall(b, dx / dist, dy / dist);
+    hitWall(b, dx / dist, dy / dist, true);
   }
   // safety net so a hard squeeze can never push anything off the board
   b.x = clamp(b.x, FIELD.left - GOAL.depth + b.r, FIELD.right + GOAL.depth - b.r);
@@ -776,6 +1185,7 @@ function clearGoals() {
     const to = findSpot(p, line);
     if (!to) continue;
     p.tween = { from: { x: p.x, y: p.y }, to, t: 0 };
+    sfx.slide();
     if (aim && aim.puck === p) aim = null;
   }
 }
@@ -829,6 +1239,8 @@ function collide(a, b) {
   // exchange momentum if they are closing in
   const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
   if (closing >= 0) return;
+  if (statsLive) statsHit(a, b, -closing);
+  if (soundLive) { const v = Math.min(1, -closing / 1100); (a.isBall || b.isBall ? sfx.tap : sfx.clack)(v, Boolean(a.keeper || b.keeper)); }
   const j = -(1 + BOUNCE) * closing / (ia + ib);
   a.vx -= nx * j * ia; a.vy -= ny * j * ia;
   b.vx += nx * j * ib; b.vy += ny * j * ib;
@@ -957,10 +1369,26 @@ let pending = 0;   // time not yet simulated
 const SETTLE_TIME = 0.7;   // pause after everything stops, before anything else happens
 let stillFor = 0;
 function step(dt) {
+  const counting = versus() && phase === 'play' && !win;
+  if (counting) {
+    stats.clock += dt;
+    if (awaitingMove()) stats.turnWait += dt;   // the player (or bot) is deciding
+  }
   for (pending += dt; pending >= TICK; pending -= TICK) {
     const from = { x: ball.x, y: ball.y };
     const wasIn = ball.scored;
+    statsLive = counting;
+    soundLive = !win;
     simulate(bodies, TICK);
+    statsLive = soundLive = false;
+    if (counting && !ball.tween) {
+      const moved = Math.hypot(ball.x - from.x, ball.y - from.y), speed = Math.hypot(ball.vx, ball.vy);
+      stats.ballDist += moved;
+      stats.topSpeed = Math.max(stats.topSpeed, speed);
+      stats.ballTime[ball.x < CX ? 'blue' : 'red'] += TICK;
+      const sh = stats.shot;
+      if (sh) { sh.dist += moved; sh.top = Math.max(sh.top, speed); if (isMoving()) sh.rally += TICK; }
+    }
     animateMoves(TICK);
     twirlPieces(TICK);
     recordTrail(TICK);
@@ -996,6 +1424,12 @@ function scoreGoal(side) {
   const team = side === 'left' ? RIGHT : LEFT;   // you score in the other side's goal
   score[team]++;
   showScore();
+  if (versus()) statsGoal(team);
+  sfx.goal();
+  if (versus() && score[team] >= WIN_SCORE) {
+    const alphaWon = mode === 'bot' && BOT_LEVEL === 'alpha' && team === BOT_TEAM;
+    setTimeout(() => (alphaWon ? sfx.alphaWin : sfx.win)(), 1500);
+  }
 
   const line = side === 'left' ? FIELD.left : FIELD.right;
   const inward = side === 'left' ? 1 : -1;
@@ -1050,6 +1484,7 @@ function updateCelebration(dt) {
 
 // Slides every piece and the ball back to kick-off with the exponential ease-out.
 function sendHome() {
+  sfx.slide();
   celebration = null;
   aim = null;
   ball.scored = 0;
@@ -1158,9 +1593,11 @@ function updateTurn() {
     clearGoals();
     if (isMoving()) return;
   }
+  statsEndShot();
   alphaSawRest();
   moveTaken = false;
   turn = otherTeam(turn);
+  sfx.chime();
   announce = true;
 }
 
@@ -1456,7 +1893,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (!puck || !canLaunch(puck) || aim || e.button !== 0) return;
-  aim = { puck, id: e.pointerId, ...pt };
+  aim = { puck, id: e.pointerId, t0: performance.now(), ...pt };
   canvas.setPointerCapture(e.pointerId);
   canvas.style.cursor = 'grabbing';
 });
@@ -1488,7 +1925,8 @@ function launch(puck, velocity) {
   Object.assign(puck, velocity);
   // a flourish for the eye only: nothing in the physics reads it
   puck.twirl = (Math.random() < .5 ? -1 : 1) * Math.hypot(velocity.vx, velocity.vy) / R * TWIRL;
-  if (versus()) moveTaken = true;
+  sfx.launch(Math.min(1, Math.hypot(velocity.vx, velocity.vy) / (Math.max(settings.maxDrag, 1) * LAUNCH_POWER * settings.launchScale)), Boolean(puck.keeper));
+  if (versus()) { moveTaken = true; statsLaunch(puck, velocity); }
   alphaSawShot(puck);
   goalsChecked = false;
 }
@@ -1498,6 +1936,12 @@ canvas.addEventListener('pointerup', e => {
   if (!aim || e.pointerId !== aim.id) return;
   Object.assign(aim, toWorld(e));
   const velocity = launchVelocity(aim);   // null if released in the red circle
+  if (versus()) {
+    const t = stats.teams[aim.puck.team];
+    if (velocity) { t.aimSum += (performance.now() - aim.t0) / 1000; t.aimShots++; }
+    else t.cancelled++;
+  }
+  if (!velocity) sfx.cancel();
   if (velocity) launch(aim.puck, velocity);
   aim = null;
   canvas.style.cursor = 'default';
@@ -1693,7 +2137,9 @@ const MENU_SCALE = 0.35 * 1.4;
 function menuView() {
   const dpr = window.devicePixelRatio || 1;
   const height = canvas.height - 80 * dpr;   // room for the button
-  const scale = MENU_SCALE * dpr;
+  // normally a fixed size, but on a small screen (a phone on its side) it shrinks to fit
+  const fit = Math.min((height / dpr) * .96 / lettering.h, canvas.width / dpr * .96 / lettering.w);
+  const scale = Math.min(MENU_SCALE, fit) * dpr;
   return {
     scale,
     x: canvas.width / 2 - (lettering.x + lettering.w / 2) * scale,
@@ -1745,6 +2191,7 @@ function bump(a, b) {
   const j = -1.6 * closing / (ia + ib);
   a.vx -= nx * j * ia; a.vy -= ny * j * ia;
   b.vx += nx * j * ib; b.vy += ny * j * ib;
+  sfx.knock(Math.min(1, -closing / 900));
 }
 
 // An invisible sine wave creeps left across the lettering, spanning from its
@@ -1926,9 +2373,12 @@ const BOT_FORMATIONS = [
   [[66, 0],   [265, 0],    [329, -75],  [329, 75],   [394, 0]]       // cluster
 ];
 
-// ALPHA MODE always lines up the same way: goalie in the middle, a bouncer off
-// each side with a little room, and two attackers right behind the ball.
-const ALPHA_FORMATION = [[70, 0], [95, -125], [95, 125], [415, -70], [415, 70]];
+// ALPHA MODE always lines up the same way: a wall across the goal mouth with the
+// goalie in the middle and a bouncer touching it either side (a hair apart so they
+// don't overlap). The gaps are narrower than the ball, and the three together
+// reach past both posts, so nothing can be shot straight in. Two attackers sit
+// right behind the ball.
+const ALPHA_FORMATION = [[66, 0], [66, -(KEEPER_R + R + 1)], [66, KEEPER_R + R + 1], [415, -70], [415, 70]];
 
 let botSetup = { index: 0, flip: 1 };
 function setBotFormation(index = Math.floor(Math.random() * BOT_FORMATIONS.length),
@@ -2155,7 +2605,9 @@ function stopBot() {
 
 function showBotLoad() {
   if (mode !== 'bot') return;
-  setLoad(botTag, bot && !bot.shot ? thinkProgress(bot.scope, BOT_LEVELS[BOT_LEVEL]) : 0, BOT_LEVEL);
+  if (bot && !bot.shot) sfx.think();
+  // full once it has decided, and it stays full until the shot is taken
+  setLoad(botTag, bot ? (bot.shot ? 1 : thinkProgress(bot.scope, BOT_LEVELS[BOT_LEVEL])) : 0, BOT_LEVEL);
 }
 
 function updateBot(dt) {
@@ -2195,6 +2647,103 @@ function updateBot(dt) {
     stopBot();
   }
 }
+
+// ---- Match recap ------------------------------------------------------------
+const recap = document.getElementById('recap'), recapPanel = document.getElementById('recapPanel');
+const fmtTime = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+const per = (n, d) => d ? n / d : 0;
+const pct = x => `${Math.round(x * 100)}%`;
+const COURTS = FIELD.right - FIELD.left;   // one court length, in world units
+
+function recapRows() {
+  const B = stats.teams.blue, R_ = stats.teams.red;
+  const top = settings.maxDrag * LAUNCH_POWER * settings.launchScale;   // fastest launch
+  const speed = v => `${(v / COURTS).toFixed(2)}/s`;
+  const secs = v => `${v.toFixed(1)}s`;
+  const total = t => t.ballTime.blue + t.ballTime.red;
+  // [label, blueValue, redValue, format, better] — better: 'high', 'low' or null
+  const section = (title, rows) => ({ title, rows });
+  return [
+    section('The match', [
+      ['Goals', B.goals, R_.goals, String, 'high'],
+      ['Shots taken', B.shots, R_.shots, String, null],
+      ['Shots per goal', per(B.shots, B.goals), per(R_.shots, R_.goals), v => v ? v.toFixed(1) : '-', 'low'],
+      ['Best scoring run', B.bestRun, R_.bestRun, String, 'high'],
+      ['Own goals given away', B.ownGoals, R_.ownGoals, String, 'low']
+    ]),
+    section('Shooting', [
+      ['Shots that reached the ball', per(B.shotsOnBall, B.shots), per(R_.shotsOnBall, R_.shots), pct, 'high'],
+      ['Direct hits on the ball', B.directShots, R_.directShots, String, 'high'],
+      ['Bank shots (off a wall)', B.bankShots, R_.bankShots, String, 'high'],
+      ['Average power', per(B.powerSum, B.shots), per(R_.powerSum, R_.shots), pct, null],
+      ['Full-power shots', B.fullShots, R_.fullShots, String, null],
+      ['Soft taps (under 30%)', B.softShots, R_.softShots, String, null],
+      ['Goalie shots', B.goalieShots, R_.goalieShots, String, null],
+      ['Aims cancelled', B.cancelled, R_.cancelled, String, null]
+    ]),
+    section('Contact', [
+      ['Ball touches', B.touches, R_.touches, String, 'high'],
+      ['Hardest ball hit', B.hardestBall, R_.hardestBall, v => speed(v), 'high'],
+      ['Opposing pieces hit', B.hitsOnOpp, R_.hitsOnOpp, String, null],
+      ['Own pieces hit', B.hitsOnOwn, R_.hitsOnOwn, String, null],
+      ['Blocks (got to the ball on their shot)', B.blocks, R_.blocks, String, 'high'],
+      ['Goalie touches', B.goalieTouches, R_.goalieTouches, String, null]
+    ]),
+    section('The ball', [
+      ['Court lengths moved by their shots', B.ballDist / COURTS, R_.ballDist / COURTS, v => v.toFixed(1), null],
+      ['Longest rally', B.rallyMax, R_.rallyMax, secs, null],
+      ['Shots that ended in the opposing half', B.endedOpp, R_.endedOpp, String, 'high'],
+      ['Time the ball spent in the opposing half', per(stats.ballTime.red, total(stats)), per(stats.ballTime.blue, total(stats)), pct, 'high']
+    ]),
+    section('Pace', [
+      ['Average time per move', per(B.waitSum, B.shots), per(R_.waitSum, R_.shots), secs, null],
+      ['Slowest move', B.waitMax, R_.waitMax, secs, null],
+      ['Average time aiming', per(B.aimSum, B.aimShots), per(R_.aimSum, R_.aimShots), secs, null]
+    ])
+  ];
+}
+
+function buildRecap() {
+  const B = stats.teams.blue, R_ = stats.teams.red;
+  const redName = mode === 'bot' ? `Red - ${PG_NAMES[BOT_LEVEL]}` : 'Red';
+  const winner = score.blue > score.red ? 'blue' : 'red';
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  let html = `<h2 class="${winner}">${winner === 'blue' ? 'Blue' : esc(redName)} wins</h2>
+    <div class="final"><span class="blue">${score.blue}</span> - <span class="red">${score.red}</span></div>
+    <div class="sub">${fmtTime(stats.clock)} of play, ${B.shots + R_.shots} shots</div>
+    <div class="names"><span class="blue">Blue</span><span class="red">${esc(redName)}</span></div>`;
+  for (const { title, rows } of recapRows()) {
+    html += `<h3>${title}</h3>`;
+    for (const [label, b, r, fmt, better] of rows) {
+      const hi = Math.max(b, r) || 1;
+      const win = better && b !== r ? ((better === 'high') === (b > r) ? 'b' : 'r') : '';
+      html += `<div class="row"><span class="num ${win === 'b' ? 'best' : ''}">${fmt(b)}</span>
+        <div class="bar left"><i style="width:${(b / hi * 100).toFixed(1)}%;background:#00c3f2"></i></div>
+        <span class="label">${label}</span>
+        <div class="bar"><i style="width:${(r / hi * 100).toFixed(1)}%;background:#ff5f57"></i></div>
+        <span class="num ${win === 'r' ? 'best' : ''}">${fmt(r)}</span></div>`;
+    }
+  }
+  html += '<h3>Goals</h3><ul class="goals">';
+  for (const g of stats.goalsLog) {
+    const how = g.own ? 'own goal' : [g.by ? `${g.by} shot` : '', g.direct ? 'direct hit' : g.by ? 'knock-on' : '',
+      g.banks ? `${g.banks} bank${g.banks > 1 ? 's' : ''}` : '', g.power ? `${pct(g.power)} power` : ''].filter(Boolean).join(', ');
+    html += `<li><b>${fmtTime(g.at)}</b><span class="${g.team}">${g.team === 'blue' ? 'Blue' : 'Red'}</span> ${g.blue} - ${g.red} (${how})</li>`;
+  }
+  html += '</ul><h3>Whole match</h3><div class="totals">' +
+    `<span>Collisions: ${stats.hits}</span><span>Wall bounces: ${stats.wallHits}</span>` +
+    `<span>Fastest ball: ${(stats.topSpeed / COURTS).toFixed(2)} courts/s</span>` +
+    `<span>Hardest hit: ${(stats.hardestHit / COURTS).toFixed(2)} courts/s</span>` +
+    `<span>Ball travelled: ${(stats.ballDist / COURTS).toFixed(1)} courts</span></div>` +
+    '<button id="recapClose" type="button">Close</button>';
+  recapPanel.innerHTML = html;
+  document.getElementById('recapClose').addEventListener('click', closeRecap);
+}
+function openRecap() { buildRecap(); recap.hidden = false; }
+function closeRecap() { recap.hidden = true; }
+document.getElementById('recapBtn').addEventListener('click', openRecap);
+recap.addEventListener('pointerdown', e => { if (e.target === recap) closeRecap(); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && !recap.hidden) closeRecap(); });
 
 // ---- Playground bot: show its thinking, then play its move ------------------
 const PG_LEVELS = [null, 'easy', 'hard', 'impossible', 'alpha'];
@@ -2244,8 +2793,13 @@ function updatePgBot() {
       break;
     }
   }
+  if (pgCalc && !pgCalc.shot) sfx.think();
+  if (pgCalc && pgCalc.scope.stage !== pgCalc.heard) { if (pgCalc.heard) sfx.pop(); pgCalc.heard = pgCalc.scope.stage; }
   pgLevelButton.textContent = pgLevelButton.dataset.text = pgLevel ? PG_NAMES[pgLevel] : 'No Bot';
-  setLoad(pgLevelButton, pgCalc && !pgCalc.shot ? thinkProgress(pgCalc.scope, pgCalc.level) : 0, pgLevel || 'easy');
+  if (pgCalc && pgCalc.shot && !pgCalc.doneAt) pgCalc.doneAt = performance.now();
+  // it fills right up when the move is found, then clears a moment later
+  const pgFraction = !pgCalc ? 0 : !pgCalc.shot ? thinkProgress(pgCalc.scope, pgCalc.level) : performance.now() - pgCalc.doneAt < 600 ? 1 : 0;
+  setLoad(pgLevelButton, pgFraction, pgLevel || 'easy');
   pgLevelButton.style.background = pgLevel ? LEVELS[pgLevel].tab : '#fff';
   pgLevelButton.style.color = pgLevel ? LEVELS[pgLevel].ink : '#000';
   pgShowButton.textContent = !pgCalc ? 'Show Bot Move' : pgCalc.shot ? 'Do Bot Move' : 'Thinking...';
@@ -2421,7 +2975,7 @@ const TYPE_RATE = 70;     // letters spelled out per second
 const END_STRIPES = 3;    // how deep an end counts as "close"
 const typed = document.createElement('span'), untyped = document.createElement('span');
 untyped.style.visibility = 'hidden';   // holds the line's shape while it is spelled out
-const guy = { shape: [...FACES.normal], mood: 'normal', line: '', age: 0, greetIn: 0, winIn: 0, winKind: '' };
+const guy = { shape: [...FACES.normal], mood: 'normal', line: '', age: 0, heard: 0, greetIn: 0, winIn: 0, winKind: '' };
 
 // Make the words wide, and small enough if need be, to stay under the court.
 let fitted = '';
@@ -2436,8 +2990,17 @@ function fitSpeech() {
   alphaSpeech.style.maxWidth = Math.max(220, width) + 'px';
   let size = clamp(innerWidth * .025, 21, 32);
   alphaSpeech.style.fontSize = size + 'px';
-  if (win) return;                                                // the court has gone
+  if (win) { if (innerHeight < 520) alphaSpeech.style.fontSize = '15px'; return; }   // the court has gone
   const v = courtView(), dpr = window.devicePixelRatio || 1;
+  if (innerHeight < 520) {   // a phone on its side: the free room is beside the court, not under it
+    const courtRight = (v.x + (FIELD.right + GOAL.depth + WALL) * v.scale) / dpr + 8;
+    alphaSpeech.style.maxWidth = Math.max(110, innerWidth - courtRight - 10) + 'px';
+    let small = 16;
+    alphaSpeech.style.fontSize = small + 'px';
+    const room = innerHeight - parseFloat(getComputedStyle(alphaBox).bottom) - alphaCanvas.clientHeight - 56;   // 56: the bot tag up top
+    while (small > 10 && alphaSpeech.offsetHeight > room) alphaSpeech.style.fontSize = --small + 'px';
+    return;
+  }
   const courtEnd = (v.y + (FIELD.bottom + WALL) * v.scale) / dpr + 10;
   const below = parseFloat(getComputedStyle(alphaBox).bottom)
     + parseFloat(getComputedStyle(alphaSpeech).marginBottom) + (narrow ? alphaCanvas.clientHeight : 0);
@@ -2465,7 +3028,7 @@ function nextLine(kind) {
 
 function alphaSays(kind) {
   [guy.mood, guy.line] = nextLine(kind);
-  guy.age = guy.greetIn = 0;
+  guy.age = guy.greetIn = guy.heard = 0;
   typed.textContent = '';
   untyped.textContent = guy.line;
   alphaSpeech.replaceChildren(typed, untyped);
@@ -2516,7 +3079,9 @@ function updateAlpha(dt) {
   if (guy.winIn > 0 && (guy.winIn -= dt) <= 0) alphaSays(guy.winKind);
   if (guy.line) {
     guy.age += dt;
-    const shown = Math.floor(guy.age * TYPE_RATE);
+    const shown = Math.min(guy.line.length, Math.floor(guy.age * TYPE_RATE));
+    if (shown > guy.heard && guy.line[shown - 1] !== ' ') sfx.type(guy.mood);
+    guy.heard = shown;
     typed.textContent = guy.line.slice(0, shown);
     untyped.textContent = guy.line.slice(shown);
     // while he is still working out a move he keeps the thinking face
@@ -2574,7 +3139,7 @@ function drawAlpha(dt) {
 // Eleven seconds after the winning goal, the choices rise. The bot tag stays.
 const botTag = document.getElementById('botTag');
 const after = document.getElementById('after');
-const WIN_TABS_DELAY = 11000;
+const WIN_TABS_DELAY = 9000;
 let winTimer = null;
 function showWinTabs(team) {
   after.dataset.team = team;
@@ -2588,12 +3153,16 @@ const toMenu = document.getElementById('toMenu');
 const MENU_HOLD_MS = 400;
 let menuHold = null;
 function endMenuHold() {
+  if (holdSound) holdSound.stop();
+  holdSound = null;
   clearTimeout(menuHold);
   menuHold = null;
   toMenu.classList.remove('holding');
 }
+let holdSound = null;
 function startMenuHold() {
   if (menuHold || changing) return;
+  holdSound = sfx.hold(MENU_HOLD_MS);
   toMenu.classList.add('holding');
   menuHold = setTimeout(() => { endMenuHold(); goTo('menu'); }, MENU_HOLD_MS);
 }
@@ -2603,14 +3172,73 @@ toMenu.addEventListener('keydown', e => {
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); startMenuHold(); }
 });
 toMenu.addEventListener('contextmenu', e => e.preventDefault());
-// Fullscreen tab: top left, main menu only.
-const fullTab = document.getElementById('full');
-fullTab.addEventListener('click', () => {
+// Settings tab: top left, main menu only. It brings up a sheet from the bottom.
+const settingsTab = document.getElementById('settingsTab');
+const settingsSheet = document.getElementById('settingsSheet');
+const setMain = document.getElementById('setMain'), setTest = document.getElementById('setTest');
+const fullBtn = document.getElementById('fullBtn'), muteBox = document.getElementById('muteBox');
+function openSettings() {
+  if (!difficulty.hidden) swapTabs(false);   // the bot levels give way
+  showSettingsView('main');
+  settingsSheet.classList.add('open');
+  settingsSheet.removeAttribute('inert');
+}
+function closeSettings() {
+  settingsSheet.classList.remove('open');
+  settingsSheet.setAttribute('inert', '');
+  stopPlayAll();
+  sfx.stopAll();
+}
+function showSettingsView(which) {
+  setMain.hidden = which !== 'main';
+  setTest.hidden = which !== 'test';
+  document.getElementById('muteNote').hidden = !(sfx.muted && which === 'test');
+}
+settingsTab.addEventListener('click', openSettings);
+document.getElementById('setClose').addEventListener('click', closeSettings);
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && settingsSheet.classList.contains('open')) closeSettings(); });
+fullBtn.addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen();
   else (document.documentElement.requestFullscreen || (() => {})).call(document.documentElement).catch(() => {});
 });
-document.addEventListener('fullscreenchange', () => { fullTab.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; placeFull(); });
-function placeFull() { fullTab.hidden = mode !== 'menu'; }
+document.addEventListener('fullscreenchange', () => { fullBtn.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
+muteBox.checked = sfx.muted;
+muteBox.addEventListener('change', () => sfx.setMuted(muteBox.checked));
+document.getElementById('testBtn').addEventListener('click', () => showSettingsView('test'));
+document.getElementById('testBack').addEventListener('click', () => { stopPlayAll(); sfx.stopAll(); showSettingsView('main'); });
+
+// the test sheet: one button per sound, and a button to play them all in turn
+const testGrid = document.getElementById('testGrid');
+let playingAll = null;
+for (const sound of sfx.list) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = sound.label; b.dataset.id = sound.id;
+  b.addEventListener('click', () => { stopPlayAll(); sound.play(); });
+  testGrid.append(b);
+}
+function stopPlayAll() {
+  clearTimeout(playingAll); playingAll = null;
+  document.getElementById('playAll').textContent = 'Play all';
+  testGrid.querySelectorAll('.now').forEach(b => b.classList.remove('now'));
+}
+document.getElementById('playAll').addEventListener('click', () => {
+  if (playingAll) { stopPlayAll(); return; }
+  document.getElementById('playAll').textContent = 'Stop';
+  let i = 0;
+  const next = () => {
+    testGrid.querySelectorAll('.now').forEach(b => b.classList.remove('now'));
+    if (i >= sfx.list.length) { stopPlayAll(); return; }
+    const sound = sfx.list[i++];
+    testGrid.querySelector(`[data-id="${sound.id}"]`).classList.add('now');
+    sound.play();
+    playingAll = setTimeout(next, sound.wait || 900);
+  };
+  next();
+});
+function placeFull() {
+  settingsTab.hidden = mode !== 'menu';
+  if (mode !== 'menu' && settingsSheet.classList.contains('open')) closeSettings();
+}
 document.getElementById('again').addEventListener('click', () => goTo(mode));
 
 function startWin(team) {
@@ -2635,6 +3263,7 @@ function landWin() {
 
 function showScreen(next) {
   mode = next;
+  stats = newStats();
   win = scorer = null;
   sprites = letters;
   lettering = TITLE;
@@ -2657,6 +3286,7 @@ function showScreen(next) {
   show('readyRed', next !== 'bot');   // the bot is always ready
   show('after', false);
   clearTimeout(winTimer);
+  closeRecap();
   pgCalc = null;
   resetBackdrop();
   document.body.classList.toggle('alpha', next === 'bot' && BOT_LEVEL === 'alpha');
@@ -2720,6 +3350,7 @@ function resetBall() {
 }
 
 function resetMap() {
+  stats = newStats();
   resetPieces();
   turn = LEFT;
   score.red = score.blue = 0;
@@ -2733,7 +3364,7 @@ const insets = { top: 0, bottom: 0 };   // screen space taken by the controls
 function resize() {
   if (mode !== 'menu' && !win) {
     insets.top = document.getElementById('score').getBoundingClientRect().bottom;
-    insets.bottom = versus() ? 50   // room for the ready / turn tabs
+    insets.bottom = versus() ? (window.innerHeight < 520 ? 40 : 50)   // room for the ready / turn tabs
       : window.innerHeight - document.getElementById('status').getBoundingClientRect().top;
   }
   const dpr = window.devicePixelRatio || 1;
@@ -2833,6 +3464,7 @@ async function slide(parts, away) {
 }
 async function swapTabs(open) {
   if (swapping || changing || open !== difficulty.hidden) return;
+  if (open && settingsSheet.classList.contains('open')) closeSettings();
   swapping = true;
   const modes = [...modeTabs.children], picker = [difficulty, ...choice.children];
   const gone = await slide(open ? modes : picker, true);
@@ -2852,12 +3484,13 @@ window.addEventListener('keydown', e => {
 // Main menu has to be held; letting go early cancels.
 const HOLD_MS = { playground: 500, local: 1500, bot: 1500 };
 const back = document.getElementById('back');
-let holdTimer = null;
+let holdTimer = null, backSound = null;
 
 function startHold() {
   if (holdTimer) return;
   back.style.setProperty('--hold', HOLD_MS[mode] + 'ms');
   back.classList.add('holding');
+  backSound = sfx.hold(HOLD_MS[mode]);
   holdTimer = setTimeout(() => { endHold(); flyAway(); goTo('menu'); }, HOLD_MS[mode]);
 }
 // A completed hold sends the tab up off the screen as the page fades out.
@@ -2867,6 +3500,8 @@ function flyAway() {
     { duration: PAGE_FADE_MS, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
 }
 function endHold() {
+  if (backSound) backSound.stop();
+  backSound = null;
   clearTimeout(holdTimer);
   holdTimer = null;
   back.classList.remove('holding');
