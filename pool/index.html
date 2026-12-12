@@ -119,12 +119,14 @@
   #settingsSheet h2 { margin: 0 0 12px; font: 400 clamp(26px, 4vw, 38px) Dotfont, system-ui, sans-serif; }
   #settingsSheet [hidden] { display: none; }
   #settingsSheet .setRow { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
-  #settingsSheet button, #muteLabel { padding: 10px 20px; border: 4px solid #000; border-radius: 14px; background: #fff; color: #000;
+  #settingsSheet button, .sheetCheck { padding: 10px 20px; border: 4px solid #000; border-radius: 14px; background: #fff; color: #000;
     font: 400 clamp(17px, 2.2vw, 22px) Dotfont, system-ui, sans-serif; cursor: pointer; box-shadow: 4px 5px 0 rgba(0,0,0,.22); }
-  #muteLabel { display: inline-flex; align-items: center; gap: 10px; user-select: none; }
-  #muteLabel input { width: 22px; height: 22px; accent-color: #000; cursor: pointer; }
-  @media (hover: hover) { #settingsSheet button:hover, #muteLabel:hover { background: #000; color: #fff; } }
+  .sheetCheck { display: inline-flex; align-items: center; gap: 10px; user-select: none; }
+  .sheetCheck input { width: 22px; height: 22px; accent-color: #000; cursor: pointer; }
+  @media (hover: hover) { #settingsSheet button:hover, .sheetCheck:hover { background: #000; color: #fff; } }
   #settingsSheet button:active { transform: translateY(3px); }
+  #alphaLabel[hidden] { display: none; }
+  .shard { position: fixed; z-index: 30; margin: 0; pointer-events: none; will-change: transform; }
   #testGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
   #testGrid button { padding: 8px 10px; font-size: clamp(14px, 1.7vw, 18px); }
   #testGrid button.now { background: #000; color: #fff; }
@@ -262,7 +264,7 @@
     #alphaSpeech { margin-bottom: 4px; font-size: 16px; line-height: 1.15; }
     #settingsSheet { padding-top: 8px; }
     #settingsSheet h2 { font-size: 22px; margin-bottom: 8px; }
-    #settingsSheet button, #muteLabel { padding: 6px 14px; }
+    #settingsSheet button, .sheetCheck { padding: 6px 14px; }
   }
 </style>
 </head>
@@ -301,7 +303,8 @@
     <h2>Settings</h2>
     <div class="setRow">
       <button id="fullBtn" type="button">Fullscreen</button>
-      <label id="muteLabel"><input type="checkbox" id="muteBox"> Mute sounds</label>
+      <label class="sheetCheck"><input type="checkbox" id="muteBox"> Mute sounds</label>
+      <label class="sheetCheck" id="alphaLabel"><input type="checkbox" id="alphaOff"> Disable Alpha</label>
       <button id="testBtn" type="button" hidden>Test sounds</button>   <!-- hidden for now -->
     </div>
   </div>
@@ -902,6 +905,15 @@ const sfx = (() => {
       if (!ok('pop', 60)) return;
       tone({ f: 500, to: 1100, dur: .08, vol: .11 });
     },
+    shatter() {            // glass: a crack, a hiss, and a scatter of falling chimes
+      if (!ok('shatter')) return;
+      noise({ dur: .05, vol: .3, f: 5000, type: 'highpass' });
+      noise({ dur: .5, vol: .16, f: 4500, to: 2500, type: 'highpass', swell: .1 });
+      tone({ f: 190, to: 70, dur: .09, vol: .2 });
+      for (let i = 0; i < 14; i++) {
+        tone({ f: rand(2200, 7000), dur: rand(.04, .12), vol: rand(.03, .1) * (1 - i / 20), at: .02 + Math.pow(Math.random(), 1.6) * .55 });
+      }
+    },
     stopAll() { live.forEach(n => { try { n.stop(); } catch (e) {} }); live.clear(); },
     get muted() { return muted; },
     setMuted(on) {
@@ -940,7 +952,8 @@ const sfx = (() => {
     { id: 'typeLaugh', label: 'Alpha laughs', play: run(() => api.type('laughtalk'), 10, 45), wait: 1200 },
     { id: 'typeSad', label: 'Alpha sad', play: run(() => api.type('sadtalk'), 10, 45), wait: 1200 },
     { id: 'think', label: 'Bot thinking', play: run(() => api.think(), 6, 240), wait: 1700 },
-    { id: 'pop', label: 'Ghost appears', play: () => api.pop() }
+    { id: 'pop', label: 'Ghost appears', play: () => api.pop() },
+    { id: 'shatter', label: 'Glass shatter', play: () => api.shatter(), wait: 1200 }
   ];
   return api;
 })();
@@ -2941,12 +2954,12 @@ const LINES = {
     ['happytalk', "That doesn't exactly look like a winning position."],
     ['happytalk', "Are you sure you don't want to try rearranging that?"],
     ['laughtalk', 'I think a blind person can make a better defense than that!']],
-  nearMe: [   // after his shot, the ball is in his last three stripes
+  nearMe: [   // after his shot, the ball is in his half
     ['angrytalk', 'Getting a bit close there...'],
     ['angrytalk', 'No, I planned for that. Hold on.'],
     ['angrytalk', 'Bit too close for comfort.'],
     ['laughtalk', "You can't get past my defense!"]],
-  nearYou: [  // after his shot, the ball is in your last three stripes
+  nearYou: [  // after his shot, the ball is in your half
     ['happytalk', 'Now you are going to get it!'],
     ['laughtalk', '294712 different situations and all of them have me winning!'],
     ['happytalk', 'Getting a bit close there, player?'],
@@ -2972,7 +2985,6 @@ const alphaPen = alphaCanvas.getContext('2d');
 const FACE_TIME = 6;      // seconds before any face goes back to normal (the words stay)
 const WIN_LINE_DELAY = 5; // seconds after the winning goal before his last word
 const TYPE_RATE = 70;     // letters spelled out per second
-const END_STRIPES = 3;    // how deep an end counts as "close"
 const typed = document.createElement('span'), untyped = document.createElement('span');
 untyped.style.visibility = 'hidden';   // holds the line's shape while it is spelled out
 const guy = { shape: [...FACES.normal], mood: 'normal', line: '', age: 0, heard: 0, greetIn: 0, winIn: 0, winKind: '' };
@@ -3026,8 +3038,9 @@ function nextLine(kind) {
   return lastSaid[kind] = bag.pop();
 }
 
-function alphaSays(kind) {
-  [guy.mood, guy.line] = nextLine(kind);
+function alphaSays(kind) { alphaSaysLine(...nextLine(kind)); }
+function alphaSaysLine(mood, line) {
+  [guy.mood, guy.line] = [mood, line];
   guy.age = guy.greetIn = guy.heard = 0;
   typed.textContent = '';
   untyped.textContent = guy.line;
@@ -3054,10 +3067,10 @@ function alphaSawShot(puck) {
 function alphaSawRest() {          // a move has finished without a goal
   // he only looks over the ends after his own shot
   if (!alphaGame() || turn !== BOT_TEAM) return;
-  const deep = STRIPE_W * END_STRIPES;
-  if (ball.x > FIELD.right - deep) alphaSays('nearMe');
-  else if (ball.x < FIELD.left + deep) alphaSays('nearYou');
-  else alphaHushes();              // ball in the middle: nothing to say
+  // whichever half the ball ended up in (his is the right-hand one)
+  if (Math.abs(ball.x - CX) < 1) alphaHushes();   // dead centre: nothing to say
+  else if (ball.x > CX) alphaSays('nearMe');
+  else alphaSays('nearYou');
 }
 function alphaHushes() {
   guy.mood = 'normal';
@@ -3075,7 +3088,10 @@ function alphaSawGoal(team) {
 
 function updateAlpha(dt) {
   if (!alphaGame()) return;
-  if (guy.greetIn > 0 && (guy.greetIn -= dt) <= 0) alphaSays('start');
+  if (guy.greetIn > 0 && (guy.greetIn -= dt) <= 0) {
+    if (alphaCaught) { alphaCaught = false; alphaSaysLine('angrytalk', 'Hey, I know what you tried to do. Not cool.'); }   // the broken checkbox
+    else alphaSays('start');
+  }
   if (guy.winIn > 0 && (guy.winIn -= dt) <= 0) alphaSays(guy.winKind);
   if (guy.line) {
     guy.age += dt;
@@ -3178,6 +3194,7 @@ const settingsSheet = document.getElementById('settingsSheet');
 const setMain = document.getElementById('setMain'), setTest = document.getElementById('setTest');
 const fullBtn = document.getElementById('fullBtn'), muteBox = document.getElementById('muteBox');
 function openSettings() {
+  if (alphaBroken) alphaLabel.hidden = true;   // the gap closes now that it is opened again
   if (!difficulty.hidden) swapTabs(false);   // the bot levels give way
   showSettingsView('main');
   settingsSheet.classList.add('open');
@@ -3202,6 +3219,64 @@ fullBtn.addEventListener('click', () => {
   else (document.documentElement.requestFullscreen || (() => {})).call(document.documentElement).catch(() => {});
 });
 document.addEventListener('fullscreenchange', () => { fullBtn.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
+// Disable Alpha is a joke: the box is not ticked, it just breaks, and it stays broken until
+// the page is reloaded. Alpha is not disabled; he notices, next time he is met.
+const alphaOff = document.getElementById('alphaOff'), alphaLabel = document.getElementById('alphaLabel');
+let alphaBroken = false, alphaCaught = false;
+alphaOff.addEventListener('change', () => {
+  alphaOff.checked = false;
+  if (alphaBroken) return;
+  alphaBroken = alphaCaught = true;
+  shatter(alphaLabel);
+});
+
+// Break an element into jagged shards that tumble down under gravity.
+function shatter(el) {
+  const r = el.getBoundingClientRect(), cols = 6, rows = 3, GRAVITY = 2600;
+  const jig = (n, size) => (Math.random() - .5) * .7 * size / n;
+  const grid = Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: cols + 1 }, (_, i) => [
+    i / cols * r.width + (i > 0 && i < cols ? jig(cols, r.width) : 0),
+    j / rows * r.height + (j > 0 && j < rows ? jig(rows, r.height) : 0)]));
+  const shards = [];
+  const piece = pts => {
+    const clone = el.cloneNode(true);
+    clone.removeAttribute('id');
+    clone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    clone.querySelector('input').checked = el.querySelector('input').checked;
+    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    Object.assign(clone.style, {
+      left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px',
+      clipPath: `polygon(${pts.map(p => `${p[0]}px ${p[1]}px`).join(',')})`, transformOrigin: `${cx}px ${cy}px`
+    });
+    clone.classList.add('shard');
+    document.body.append(clone);
+    const away = cx - r.width / 2;   // pieces fly outward from the middle
+    shards.push({ clone, x: 0, y: 0, rot: 0, vx: away * 2.2 + (Math.random() - .5) * 180, vy: -150 - Math.random() * 420 - Math.abs(away) * .3, vr: (Math.random() - .5) * 9 });
+  };
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const a = grid[j][i], b = grid[j][i + 1], c = grid[j + 1][i + 1], d = grid[j + 1][i];
+    if (Math.random() < .5) { piece([a, b, c]); piece([a, c, d]); } else { piece([a, b, d]); piece([b, c, d]); }
+  }
+  el.style.visibility = 'hidden';
+  el.style.pointerEvents = 'none';
+  sfx.shatter();
+  let last = performance.now(), born = last;
+  const fall = now => {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    for (const s of shards.slice()) {
+      s.vy += GRAVITY * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.vr * dt;
+      s.clone.style.transform = `translate(${s.x}px, ${s.y}px) rotate(${s.rot}rad)`;
+      if (r.top + s.y > innerHeight + 120) { s.clone.remove(); shards.splice(shards.indexOf(s), 1); }
+    }
+    if (shards.length && now - born < 3000) requestAnimationFrame(fall);
+    else {
+      shards.forEach(s => s.clone.remove());
+      el.style.visibility = 'hidden';   // gone for good; its space goes when the sheet is next opened
+    }
+  };
+  requestAnimationFrame(fall);
+}
+
 muteBox.checked = sfx.muted;
 muteBox.addEventListener('change', () => sfx.setMuted(muteBox.checked));
 document.getElementById('testBtn').addEventListener('click', () => showSettingsView('test'));
@@ -3491,8 +3566,17 @@ function startHold() {
   back.style.setProperty('--hold', HOLD_MS[mode] + 'ms');
   back.classList.add('holding');
   backSound = sfx.hold(HOLD_MS[mode]);
-  holdTimer = setTimeout(() => { endHold(); flyAway(); goTo('menu'); }, HOLD_MS[mode]);
+  holdTimer = setTimeout(() => {
+    if (alphaGame()) {   // walking out on Alpha: he gets a word in first
+      leavingHold = true;
+      flyAway();   // the tab goes up straight away; the page follows a second later
+      alphaSaysLine('angrytalk', 'Coward.');
+      holdTimer = setTimeout(() => leaveGame(true), 1000);
+    } else leaveGame();
+  }, HOLD_MS[mode]);
 }
+let leavingHold = false;   // a finished hold is waiting out Alpha's last word; letting go no longer cancels it
+function leaveGame(flown) { leavingHold = false; endHold(); if (!flown) flyAway(); goTo('menu'); }
 // A completed hold sends the tab up off the screen as the page fades out.
 function flyAway() {
   back.classList.add('leaving');
@@ -3500,6 +3584,7 @@ function flyAway() {
     { duration: PAGE_FADE_MS, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
 }
 function endHold() {
+  if (leavingHold) return;
   if (backSound) backSound.stop();
   backSound = null;
   clearTimeout(holdTimer);
