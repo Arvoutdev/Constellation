@@ -43,10 +43,10 @@
   #redScore { color: #ff5f57; }
   #blueScore { color: #00c3f2; }
   /* one ready tab per player, in team colour, on that player's side */
-  #ready { position: fixed; left: 6vw; right: 6vw; bottom: -18px; display: flex; justify-content: space-between; pointer-events: none; }
+  #ready { position: fixed; left: 6vw; right: 6vw; bottom: -18px; display: flex; justify-content: flex-end; pointer-events: none; }
   #ready button { pointer-events: auto; min-width: min(160px, 40vw); }
-  #ready #readyRed { background: #ff5f57; color: #000; }
-  #ready #readyBlue { background: #00c3f2; color: #000; }
+  #ready #readyRed { background: #ff5f57; color: #000; margin-left: auto; }   /* stays on the right even when Blue's button is hidden (online) */
+  #ready #readyBlue { background: #00c3f2; color: #000;  margin-right: auto; }
   #ready #readyRed:hover, #ready #readyRed[aria-pressed=true] { background: #000; color: #ff5f57; }
   #ready #readyBlue:hover, #ready #readyBlue[aria-pressed=true] { background: #000; color: #00c3f2; }
   /* turn announcement: a tab twice as wide as a ready tab */
@@ -126,15 +126,58 @@
   @media (hover: hover) { #settingsSheet button:hover, .sheetCheck:hover { background: #000; color: #fff; } }
   #settingsSheet button:active { transform: translateY(3px); }
   #alphaLabel[hidden] { display: none; }
+  #lobbyNote { margin: 6px 0 10px; font: 600 14px system-ui, sans-serif; color: #555; min-height: 1.3em; }
+  /* a request: a tab that drops from the top of the screen, with green and red tab buttons hanging from it */
+  #invite { position: fixed; z-index: 45; top: -6px; left: 50%; width: min(440px, 92vw); box-sizing: border-box; text-align: center;
+    font: 400 clamp(16px, 2.4vw, 22px)/1.25 Dotfont, system-ui, sans-serif; transform: translate(-50%, -150%); visibility: hidden;
+    transition: transform .35s cubic-bezier(.3, 1.3, .5, 1), visibility 0s .35s; }
+  #invite.down { transform: translate(-50%, 0); visibility: visible; transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }
+  #inviteCard { position: relative; z-index: 2; padding: 18px 16px 14px; background: #fff; border: 4px solid #000; border-top: 0; border-radius: 0 0 18px 18px; box-shadow: 5px 6px 0 rgba(0,0,0,.22); }
+  #inviteName { font-size: 1.3em; color: #ff5f57; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; overflow-wrap: anywhere; }
+  /* the answer tabs sit behind the notification and poke out from under it */
+  #inviteBtns { position: relative; z-index: 1; display: flex; gap: 14px; justify-content: center; margin-top: -30px; padding: 0 14px; }
+  #inviteBtns button { flex: 0 1 140px; min-width: 0; padding: 38px 12px 10px; border: 4px solid #000; border-top: 0; border-radius: 0 0 16px 16px; color: #000; cursor: pointer;
+    font: inherit; transition: transform .12s ease-out; box-shadow: 4px 5px 0 rgba(0,0,0,.22); }
+  #inviteYes { background: #3fd45a; }
+  #inviteNo { background: #ff5f57; }
+  @media (hover: hover) { #inviteBtns button:hover { transform: translateY(8px); } }
+  #inviteBtns button:active { transform: translateY(-3px); }
+  #playerList { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; max-height: 26vh; overflow-y: auto; padding: 2px 6px 8px; }
+  #playerList button.asked { background: #000 !important; color: #fff !important; }
+  #setLobby { min-height: 150px; }
+  /* the waiting room's backdrop: blue and red squares drifting toward the top left. The sheet, the username
+     tab and Close all show the same pattern (fixed to the window, so they line up) */
+  @property --t { syntax: '<length>'; initial-value: 0px; inherits: true; }
+  #settingsSheet.lobbyView { animation: lobbyPan 8s linear infinite; }   /* --t counts the pan, and the tabs read it too */
+  @keyframes lobbyPan { to { --t: 192px; } }
+  #settingsSheet.lobbyView, #settingsSheet.lobbyView #setClose, #settingsSheet.lobbyView #nameBox {
+    background-color: #fff; background-image: conic-gradient(#00c3f2 25%, #ff5f57 0 50%, #00c3f2 0 75%, #ff5f57 0); background-size: 192px 192px; }
+  #settingsSheet.lobbyView { background-position: calc(-1 * var(--t)) calc(-1 * var(--t)); }
+  /* the tabs sit above the sheet, so their pattern is set from their own left and bottom edges to line up with it (--dx is set by script) */
+  #settingsSheet.lobbyView #setClose, #settingsSheet.lobbyView #nameBox { background-position: left calc(-1 * var(--t) - var(--dx, 0px)) bottom calc(var(--t) - 196px); }
+  #settingsSheet.lobbyView #setClose { color: #fff; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 2px -1px 0 #000, -1px 2px 0 #000; }
+  /* tabs over the sheet's top edge, like Close */
+  #lobbyTabs { position: absolute; left: 22px; right: 150px; bottom: 100%; display: flex; align-items: flex-end; }
+  #nameBox { flex: 1 1 auto; width: 100%; max-width: 560px; min-width: 0; box-sizing: border-box; margin: 0; padding: 16px 22px 18px; border: 4px solid #000; border-bottom: 0; border-radius: 16px 16px 0 0;
+    background: #fff; color: #000; font: 400 clamp(20px, 3vw, 30px) Dotfont, system-ui, sans-serif; text-align: center; outline: none; }
+  #settingsSheet.lobbyView #nameBox { color: #fff; caret-color: #fff; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 2px -1px 0 #000, -1px 2px 0 #000; }
+  #nameBox::placeholder { color: rgba(255, 255, 255, .9); }
+  @media (max-width: 420px) {
+    #nameBox, #settingsSheet #setClose { font-size: 14px; padding-left: 10px; padding-right: 10px !important; }
+    #lobbyTabs { right: 96px; left: 10px; }
+    #setClose { right: 10px; }
+  }
+  #lobbyNote { align-self: center; width: fit-content; margin-left: auto; margin-right: auto; padding: 4px 14px; border: 3px solid #000; border-radius: 12px; background: #fff; }
+  #lobbyNote:empty { display: none; }
   .shard { position: fixed; z-index: 30; margin: 0; pointer-events: none; will-change: transform; }
   #testGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
   #testGrid button { padding: 8px 10px; font-size: clamp(14px, 1.7vw, 18px); }
   #testGrid button.now { background: #000; color: #fff; }
   #muteNote { margin: 12px 0 0; font: 600 14px system-ui, sans-serif; color: #c0332b; }
   /* a folder tab like the bot levels: it sits over the sheet's top border so the two join */
-  #setClose { position: absolute; right: 22px; bottom: 100%; margin: 0; padding: 8px 22px 10px; border-bottom: 0 !important;
-    border-radius: 16px 16px 0 0 !important; box-shadow: none !important; transition: padding .1s; }
-  @media (hover: hover) { #settingsSheet #setClose:hover { background: #fff; color: #000; padding-top: 14px; } }
+  #setClose { position: absolute; right: 22px; bottom: 100%; margin: 0; padding: 0 22px !important; height: 50px; box-sizing: border-box; border-bottom: 0 !important;
+    border-radius: 16px 16px 0 0 !important; box-shadow: none !important; transition: height .1s; }
+  @media (hover: hover) { #settingsSheet #setClose:hover { background: #fff; color: #000; height: 58px; } }
   #settingsSheet #setClose:active { transform: none; }
   #settingsSheet { padding-bottom: 26px; }
   #settingsTab { position: fixed; top: -18px; left: 8px; z-index: 2; padding: 30px 12px 8px; border: 4px solid #000; border-radius: 0 0 14px 14px;
@@ -238,6 +281,8 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #menu, #choice, #after { position: fixed; left: 0; right: 0; bottom: -18px; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
   #menu.choosing { display: none; }
+  @media (max-width: 460px) { #menu { gap: 4px; padding: 0 4px; } #menu button { font-size: 12px; padding-left: 4px; padding-right: 4px; } }
+  @media (max-width: 380px) { #menu button { font-size: 10px; } }
   #choice, #after { z-index: 4; }
   #choice button { min-width: 7.5em; }
   /* black, white and red only for ALPHA MODE */
@@ -265,6 +310,9 @@
     #settingsSheet { padding-top: 8px; }
     #settingsSheet h2 { font-size: 22px; margin-bottom: 8px; }
     #settingsSheet button, .sheetCheck { padding: 6px 14px; }
+    #nameBox { padding: 9px 14px 11px; }
+    #setClose { height: 38px; padding: 0 14px !important; }
+    #settingsSheet #setClose:hover { height: 44px; }
   }
 </style>
 </head>
@@ -309,10 +357,16 @@
       <button id="testBtn" type="button" hidden>Test sounds</button>   <!-- hidden for now -->
     </div>
   </div>
+  <div id="invite" aria-live="polite"><div id="inviteCard"><div id="inviteName"></div><div id="inviteMsg">wants to play with you.</div></div><div id="inviteBtns"><button id="inviteYes" type="button">Yes</button><button id="inviteNo" type="button">No</button></div></div>
   <div id="setTest" hidden>
     <h2>Test sounds</h2>
     <div id="testGrid"></div>
     <div class="setRow"><button id="playAll" type="button">Play all</button><button id="testBack" type="button">Back</button></div>
+  </div>
+  <div id="setLobby" hidden>
+    <div id="lobbyTabs"><input id="nameBox" maxlength="32" autocomplete="off" spellcheck="false" placeholder="username..." aria-label="Username"></div>
+    <p id="lobbyNote"></p>
+    <div id="playerList"></div>
   </div>
   <p id="muteNote" hidden>Sounds are muted: untick Mute sounds to hear these.</p>
   <button id="setClose" type="button">Close</button>
@@ -321,7 +375,7 @@
 <div id="banner" role="status" hidden></div>
 <div id="fade" aria-hidden="true"></div>
 <div id="menu">
-  <button id="local" type="button">Local Mode</button><button id="bot" type="button">Vs. Bot</button>
+  <button id="local" type="button">Local Mode</button><button id="bot" type="button">Vs. Bot</button><button id="online" type="button">Multi<wbr>player</button>
   <button id="play" type="button">Playground Mode</button>
 </div>
 <div id="status" role="status" hidden>Game stopped</div>
@@ -1165,6 +1219,19 @@ const MOVE_TIME = 1;   // seconds for the slide out of the goal
 const easeOutExpo = t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
 const isMoving = () => bodies.some(b => b.vx || b.vy || b.av || b.tween);
 
+// Anything that affects where pieces end up must draw from here, so that an online match
+// gives both players the same table: each shot reseeds it identically on both sides.
+let simRandom = Math.random;
+function seedSim(shot) {
+  let a = (net.N * 7919 + shot * 104729 + 12345) >>> 0;
+  simRandom = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 // Free means clear of every other body, and of spots others are sliding to.
 function isFree(p, x, y) {
   return bodies.every(o => {
@@ -1178,7 +1245,7 @@ function isFree(p, x, y) {
 function findSpot(p, lineX) {
   const inward = lineX === FIELD.left ? 1 : -1;
   const middle = lineX + inward * STRIPE_W * 1.5;
-  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const pick = list => list[Math.floor(simRandom() * list.length)];
   const spots = (x0, x1) => {
     const found = [];
     for (let x = x0; x <= x1; x += 4) {
@@ -1597,7 +1664,7 @@ function drawPieces() {
   };
 
   // sliding ones go on top of the others, and the ball above them all
-  const order = [...pucks.filter(p => !p.tween), ...pucks.filter(p => p.tween), ball];
+  const order = [...pucks.filter(p => !p.tween && !hiddenPiece(p)), ...pucks.filter(p => p.tween && !hiddenPiece(p)), ball];
   const moving = order.filter(moves);
   const still = order.filter(b => !moves(b));
   still.forEach(ring);
@@ -1620,7 +1687,8 @@ const nameOf = team => team === 'red' ? 'Red' : 'Blue';
 
 // True when the player whose turn it is may make their move.
 const awaitingMove = () => !moveTaken && !celebration && !isMoving();
-const canLaunch = p => !p.tween && (mode === 'playground' || (phase === 'play' && p.team === turn && awaitingMove() && !(mode === 'bot' && p.team === BOT_TEAM)));
+const canLaunch = p => !p.tween && (mode === 'playground' || (phase === 'play' && p.team === turn && awaitingMove() && !(mode === 'bot' && p.team === BOT_TEAM)
+  && (mode !== 'online' || (p.team === net.team && netCanShoot()))));
 
 // Once a move has come to rest, pieces are checked for being inside a goal, and
 // the turn passes as soon as any that were have slid out.
@@ -1647,7 +1715,7 @@ const statusLabel = () => isMoving() ? 'Game in motion' : 'Game stopped';
 const ZONE_WIDTH = STRIPE_W * 4;   // up to the dark stripe before the centre
 let phase = 'play';                // 'placing' until both players are ready
 const ready = { red: false, blue: false };
-const versus = () => mode === 'local' || mode === 'bot';   // a match with turns
+const versus = () => mode === 'local' || mode === 'bot' || mode === 'online';   // a match with turns
 const placing = () => versus() && phase === 'placing';
 const holds = new Map();           // pointer id -> piece being placed
 
@@ -1702,7 +1770,7 @@ function setReady(team, value) {
   for (const [id, p] of holds) if (value && p.team === team) holds.delete(id);
   if (ready.red && ready.blue) {
     phase = 'play';
-    turn = LEFT;
+    turn = mode === 'online' ? (net.first === 0 ? LEFT : RIGHT) : mode === 'local' ? (Math.random() < .5 ? LEFT : RIGHT) : LEFT;
     announce = true;
     kickoff = pucks.map(({ x, y }) => ({ x, y }));
     document.getElementById('ready').hidden = true;
@@ -1711,16 +1779,22 @@ function setReady(team, value) {
 
 for (const team of ['red', 'blue']) {
   document.getElementById('ready' + (team === 'red' ? 'Red' : 'Blue'))
-    .addEventListener('click', () => { if (placing()) setReady(team, !ready[team]); });
+    .addEventListener('click', () => {
+      if (!placing()) return;
+      if (mode === 'online') { if (team === net.team) netReadyClick(); return; }   // once ready, it stays
+      setReady(team, !ready[team]);
+    });
 }
 
-const canPlace = p => placing() && !ready[p.team];
+const canPlace = p => placing() && !ready[p.team] && (mode !== 'online' || p.team === net.team);
+// the other player's formation stays hidden until the match begins
+const hiddenPiece = p => mode === 'online' && phase === 'placing' && p.team !== net.team;
 
 // Tinted areas showing where each side may still place its pieces.
 function drawZones() {
   if (!placing()) return;
   for (const team of ['red', 'blue']) {
-    if (ready[team]) continue;
+    if (ready[team] || (mode === 'online' && team !== net.team)) continue;
     const x = team === LEFT ? FIELD.left : FIELD.right - ZONE_WIDTH;
     ctx.save();
     ctx.globalAlpha = .22;
@@ -1857,8 +1931,13 @@ function updateBanner() {
   if (!announce || !versus() || phase !== 'play' || !awaitingMove()) return;
   announce = false;
   scorer = null;
-  banner.textContent = `${nameOf(turn)}'s turn!`;
-  banner.className = turn;
+  popBanner(mode === 'online' ? (turn === net.team ? 'Your turn!' : `${net.oppName}'s turn!`) : `${nameOf(turn)}'s turn!`, turn);
+}
+
+// the tab that comes up from the bottom: turns, and online, someone leaving
+function popBanner(text, team) {
+  banner.textContent = text;
+  banner.className = team;
   banner.hidden = false;
   banner.getAnimations().forEach(a => a.cancel());
   const down = 'translateY(110%)', up = 'translateY(0)';
@@ -1982,7 +2061,7 @@ canvas.addEventListener('pointerup', e => {
     else t.cancelled++;
   }
   if (!velocity) sfx.cancel();
-  if (velocity) launch(aim.puck, velocity);
+  if (velocity) { if (mode === 'online') netLaunch(aim.puck, velocity, performance.now() - aim.t0); else launch(aim.puck, velocity); }
   aim = null;
   canvas.style.cursor = 'default';
 });
@@ -3228,6 +3307,7 @@ const WIN_TABS_DELAY = 9000;
 let winTimer = null;
 function showWinTabs(team) {
   after.dataset.team = team;
+  document.getElementById('again').hidden = mode === 'online';   // no rematch button online
   clearTimeout(winTimer);
   winTimer = setTimeout(() => {
     after.hidden = false;
@@ -3262,22 +3342,52 @@ const settingsTab = document.getElementById('settingsTab');
 const settingsSheet = document.getElementById('settingsSheet');
 const setMain = document.getElementById('setMain'), setTest = document.getElementById('setTest');
 const fullBtn = document.getElementById('fullBtn'), muteBox = document.getElementById('muteBox');
-function openSettings() {
-  if (alphaBroken) alphaLabel.hidden = true;   // the gap closes now that it is opened again
-  if (!difficulty.hidden) swapTabs(false);   // the bot levels give way
-  showSettingsView('main');
-  settingsSheet.classList.add('open');
-  settingsSheet.removeAttribute('inert');
+// One sheet at a time. Asking for the other one drops the open sheet away first, then the new one
+// comes up. While either is up the main buttons stay down.
+const sheetIsOpen = () => settingsSheet.classList.contains('open');
+let sheetView = null, sheetMoving = false;
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function showSheet(view) {
+  if (sheetMoving) return;
+  const kind = v => v === 'lobby' ? 'lobby' : 'settings';
+  sheetMoving = true;
+  try {
+    if (sheetIsOpen()) {
+      if (kind(sheetView) === kind(view)) return;
+      hideSheet();
+      await pause(SWAP_MS + 40);
+    }
+    if (!difficulty.hidden) await swapTabs(false);   // the bot levels give way
+    dropMenuTabs();
+    sheetView = view;
+    showSettingsView(view);
+    alignTabs();
+    settingsSheet.classList.add('open');
+    settingsSheet.removeAttribute('inert');
+    if (view === 'lobby') startLobby();
+  } finally { sheetMoving = false; }
 }
-function closeSettings() {
+function hideSheet() {
+  stopLobby({});
   settingsSheet.classList.remove('open');
   settingsSheet.setAttribute('inert', '');
   stopPlayAll();
   sfx.stopAll();
 }
+function openSettings() {
+  if (alphaBroken) alphaLabel.hidden = true;   // the gap closes now that it is opened again
+  showSheet('main');
+}
+function closeSettings() {
+  hideSheet();
+  sheetView = null;
+  raiseMenuTabs();
+}
 function showSettingsView(which) {
   setMain.hidden = which !== 'main';
   setTest.hidden = which !== 'test';
+  document.getElementById('setLobby').hidden = which !== 'lobby';
+  settingsSheet.classList.toggle('lobbyView', which === 'lobby');
   document.getElementById('muteNote').hidden = !(sfx.muted && which === 'test');
 }
 settingsTab.addEventListener('click', openSettings);
@@ -3415,6 +3525,7 @@ function landWin() {
 }
 
 function showScreen(next) {
+  if (mode === 'online' && next !== 'online') endNet();
   mode = next;
   stats = newStats();
   win = scorer = null;
@@ -3436,7 +3547,8 @@ function showScreen(next) {
   tab.classList.remove('leaving');
   for (const id of ['settings', 'status', 'controls']) show(id, next === 'playground');
   show('ready', false);
-  show('readyRed', next !== 'bot');   // the bot is always ready
+  show('readyRed', next !== 'bot' && (next !== 'online' || net.team === RIGHT));   // the bot is always ready
+  show('readyBlue', next !== 'online' || net.team === LEFT);   // online, only your own button
   show('after', false);
   clearTimeout(winTimer);
   closeRecap();
@@ -3444,8 +3556,13 @@ function showScreen(next) {
   resetBackdrop();
   document.body.classList.toggle('alpha', next === 'bot' && BOT_LEVEL === 'alpha');
   resetAlpha();
-  show('botTag', next === 'bot');
+  show('botTag', next === 'bot' || next === 'online');
   botTag.style.translate = '';
+  if (next === 'online') {
+    botTag.textContent = botTag.dataset.text = 'vs ' + net.oppName;
+    botTag.style.background = COLORS[net.oppTeam].main;
+    botTag.style.color = '#000';
+  }
   if (next === 'bot') {
     const name = levelTabs.find(b => b.dataset.level === BOT_LEVEL).textContent;
     botTag.textContent = botTag.dataset.text = BOT_LEVEL === 'alpha' ? name : `${name} Bot`;
@@ -3462,6 +3579,7 @@ function showScreen(next) {
     resetMap();
     if (versus()) startPlacing();
     if (next === 'bot') { setBotFormation(); setReady(BOT_TEAM, true); }
+    if (next === 'online') netBegin();
     document.getElementById('status').textContent = statusLabel();
   }
   resize();
@@ -3535,6 +3653,7 @@ function frame(time) {
     stepMenu(dt);
   } else {
     step(dt);
+    netFrame();
     updateCelebration(dt);
     const label = statusLabel();
     if (statusText.textContent !== label) statusText.textContent = label;
@@ -3556,6 +3675,7 @@ function frame(time) {
 
 document.getElementById('play').addEventListener('click', () => goTo('playground'));
 document.getElementById('local').addEventListener('click', () => goTo('local'));
+document.getElementById('online').addEventListener('click', () => openLobby());
 // Vs. Bot opens the difficulty menu first
 const LEVELS = {
   easy:       { tab: '#5ee06a', ink: '#000' },
@@ -3635,7 +3755,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && mode === 'menu') swapTabs(false);
 });
 // Main menu has to be held; letting go early cancels.
-const HOLD_MS = { playground: 500, local: 1500, bot: 1500 };
+const HOLD_MS = { playground: 500, local: 1500, bot: 1500, online: 1500 };
 const back = document.getElementById('back');
 let holdTimer = null, backSound = null;
 
@@ -3684,6 +3804,539 @@ document.getElementById('resetSettings').addEventListener('click', () => {
   }
   loadSettings(false);
   holds.clear();
+});
+
+// ============================================================================
+// Online play. Everything is kept in a Firebase Realtime Database, used through
+// its REST address, and every key this game adds starts with "pool_".
+//
+//   pool_player_waiting_room_1/<name>   seconds since ANCHOR_MS, kept ticking while someone waits
+//   pool_requests_1/<target>/<sender>   {t, s, g}: asked at t, s = 0 asked / 1 yes / 2 no, g = game number
+//   pool_game_counter                   counts games
+//   pool_game<N>/...                    one match (see "A match" below)
+// ============================================================================
+const DB_URL = window.POOL_DB_URL || 'https://tasklight-4f0d1-default-rtdb.firebaseio.com';
+const ANCHOR_MS = 1797456744000;   // times are counted from when this was written, not from 1970
+const secsNow = () => Math.floor((Date.now() - ANCHOR_MS) / 1000);
+const msNow = () => Date.now() - ANCHOR_MS;
+const ROOM_PATH = 'pool_player_waiting_room_1', REQ_PATH = 'pool_requests_1', COUNTER_PATH = 'pool_game_counter';
+const STALE_MS = 15000;   // a waiting player whose clock stops for this long has gone
+
+async function dbCall(method, path, body) {
+  const res = await fetch(`${DB_URL}/${path}.json`, { method, cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status}`);
+  return method === 'GET' ? res.json() : null;
+}
+const dbGet = path => dbCall('GET', path);
+const dbPut = (path, value) => dbCall('PUT', path, value);
+const dbPatch = (path, value) => dbCall('PATCH', path, value);
+const dbDel = path => dbCall('DELETE', path);
+const quiet = promise => promise.catch(() => {});
+const seg = encodeURIComponent;
+
+// ---- names -----------------------------------------------------------------
+// A name taken by someone else gets "~xxxx" added to its key; people never see that part.
+const cleanName = text => String(text).replace(/[.$#\[\]\/~\u0000-\u001f\u007f]/g, '').trim().slice(0, 32);
+const shownName = key => key.split('~')[0];
+let myName = '';
+try { myName = cleanName(localStorage.getItem('soccerPoolName') || ''); } catch (e) {}
+const lowKey = k => k.toLowerCase();
+// whoever's name comes first alphabetically runs the match
+const hostOf = (a, b) => (lowKey(a) < lowKey(b) || (lowKey(a) === lowKey(b) && a < b)) ? a : b;
+
+// ---- the waiting room -------------------------------------------------------
+const lobby = { mine: new Set(), active: false, timer: 0, busy: false, key: null, seen: new Map(), asked: new Set(), players: [], queue: [], note: '', join: null, sig: '' };
+const nameBox = document.getElementById('nameBox'), playerList = document.getElementById('playerList');
+const lobbyNote = document.getElementById('lobbyNote'), inviteBox = document.getElementById('invite');
+document.body.appendChild(inviteBox);   // outside the sheet so it can hang from the top of the screen
+const roomPath = key => `${ROOM_PATH}/${seg(key)}`;
+const reqPath = (target, from) => `${REQ_PATH}/${seg(target)}` + (from === undefined ? '' : `/${seg(from)}`);
+
+// every key this browser has used is mine, and is remembered so a crashed tab's key can be cleared next time
+function claimed(key) {
+  lobby.mine.add(key);
+  try { localStorage.setItem('soccerPoolKey', key); } catch (e) {}
+  return key;
+}
+async function claimKey(name) {
+  let list = {};
+  try { list = await dbGet(ROOM_PATH) || {}; } catch (e) {}
+  let key = name;
+  while (key in list) key = name + '~' + Math.random().toString(36).slice(2, 6);
+  return key;
+}
+
+// the main buttons drop away while the waiting room is up
+let menuDown = null;
+function dropMenuTabs() { if (!menuDown) menuDown = slide([...modeTabs.children], true); }
+async function raiseMenuTabs() {
+  const held = menuDown;
+  if (!held) return;
+  menuDown = null;
+  const was = await held;
+  const up = await slide([...modeTabs.children], false);
+  was.forEach(move => move.cancel());
+  up.forEach(move => move.cancel());
+}
+
+function openLobby() { showSheet('lobby'); }
+
+async function startLobby() {
+  Object.assign(lobby, { active: true, busy: false, key: null, players: [], queue: [], asked: new Set(), join: null, note: myName ? 'Connecting...' : '', sig: '' });
+  lobby.seen.clear();
+  nameBox.value = myName;
+  try { const old = localStorage.getItem('soccerPoolKey'); if (old) { lobby.mine.add(old); quiet(dbDel(roomPath(old))); } } catch (e) {}
+  renderLobby();
+  if (!myName) setTimeout(() => nameBox.focus(), 400);
+  lobby.timer = setInterval(lobbyTick, 1500);
+  lobbyTick();
+}
+
+function stopLobby({ joined }) {
+  if (!lobby.active) return;
+  lobby.active = false;
+  clearInterval(lobby.timer);
+  const key = lobby.key;
+  lobby.key = null;
+  if (joined) { if (menuDown) { const held = menuDown; menuDown = null; held.then(moves => moves.forEach(move => move.cancel())); } }
+  if (!key) return;
+  quiet(dbDel(roomPath(key)));
+  for (const target of lobby.asked) if (!(joined && lobby.join && lobby.join.other === target)) quiet(dbDel(reqPath(target, key)));
+  if (joined) setTimeout(() => quiet(dbDel(reqPath(key))), 6000);   // others still asking give up then
+  else quiet(dbDel(reqPath(key)));
+  lobby.join = null;
+}
+
+async function lobbyTick() {
+  if (!lobby.active || lobby.busy) return;
+  lobby.busy = true;
+  try {
+    // without a username the list can be looked at, but nothing of mine goes up
+    const named = Boolean(myName);
+    if (named && !lobby.key) lobby.key = claimed(await claimKey(myName));
+    const me = lobby.key;
+    if (named) await dbPut(roomPath(me), secsNow());
+    const [room, reqs] = await Promise.all([dbGet(ROOM_PATH), named ? dbGet(REQ_PATH) : null]);
+    if (!lobby.active || lobby.key !== me) return;
+    const now = Date.now(), alive = new Set();
+    for (const [key, value] of Object.entries(room || {})) {
+      let rec = lobby.seen.get(key);
+      if (!rec || rec.v !== value) {   // its clock moved on (or it is new to us)
+        rec = { v: value, at: now, dead: !rec && secsNow() - value > 30 };
+        lobby.seen.set(key, rec);
+      }
+      if (key === me || lobby.mine.has(key)) continue;   // never list myself
+      if (rec.dead || now - rec.at > STALE_MS) { quiet(dbDel(roomPath(key))); continue; }   // closed the tab, crashed...
+      alive.add(key);
+    }
+    for (const key of [...lobby.seen.keys()]) if (!room || !(key in room)) lobby.seen.delete(key);
+    lobby.players = [...alive].sort((a, b) => lowKey(shownName(a)).localeCompare(lowKey(shownName(b))) || a.localeCompare(b));
+    if (named) await handleRequests(reqs || {}, alive, me);
+    if (lobby.active && !lobby.join) {
+      lobby.note = lobby.players.length ? 'Tap a player to ask them to play.' : 'No one is currently online!';
+    }
+  } catch (e) {
+    lobby.note = 'Cannot reach the server. Trying again...';
+  } finally {
+    lobby.busy = false;
+    renderLobby();
+  }
+}
+
+async function handleRequests(reqs, alive, me) {
+  if (lobby.join) return advanceJoin();
+  // people asking me, first to ask first
+  const mine = reqs[me] || {};
+  const queue = [];
+  for (const [from, node] of Object.entries(mine)) {
+    if (!node || typeof node !== 'object') continue;
+    if (!alive.has(from)) { quiet(dbDel(reqPath(me, from))); continue; }   // they left before I answered
+    if (node.s === 0) queue.push({ from, t: node.t || 0 });
+  }
+  lobby.queue = queue.sort((a, b) => a.t - b.t);
+  // people I asked
+  for (const target of [...lobby.asked]) {
+    const node = reqs[target] && reqs[target][me];
+    if (node && node.s === 1) { lobby.asked.delete(target); return startJoin(target, true); }
+    if (node && node.s === 2) { lobby.note = shownName(target) + ' said no.'; lobby.asked.delete(target); quiet(dbDel(reqPath(target, me))); continue; }
+    if (!node || !alive.has(target)) { lobby.asked.delete(target); if (node) quiet(dbDel(reqPath(target, me))); }
+  }
+}
+
+function startJoin(other, iAmSender) {
+  const me = lobby.key;
+  lobby.join = { other, host: hostOf(me, other) === me, path: iAmSender ? reqPath(other, me) : reqPath(me, other), started: Date.now() };
+  lobby.note = 'Starting the game...';
+  advanceJoin();
+}
+
+async function advanceJoin() {
+  const j = lobby.join, me = lobby.key;
+  if (!j || j.working) return;
+  j.working = true;
+  try { await stepJoin(j, me); } finally { j.working = false; }
+}
+async function stepJoin(j, me) {
+  if (Date.now() - j.started > 20000) { lobby.join = null; lobby.note = 'The game could not start.'; quiet(dbDel(j.path)); return; }
+  const node = await dbGet(j.path);
+  if (!lobby.join) return;
+  if (!node) { lobby.join = null; lobby.note = 'That request was cancelled.'; return; }
+  if (j.host && !node.g) {
+    const N = await createGame(me, j.other);
+    await dbPatch(j.path, { g: N });
+    enterGame(N, me, j.other, 'host');
+  } else if (!j.host && node.g) {
+    quiet(dbDel(j.path));
+    enterGame(node.g, me, j.other, 'guest');
+  }
+}
+
+// each new match is pool_game<N>, N counting up
+async function createGame(hostKey, guestKey) {
+  let N = null;
+  try { await dbPut(COUNTER_PATH, { '.sv': { increment: 1 } }); N = await dbGet(COUNTER_PATH); } catch (e) {}
+  if (!Number.isInteger(N)) N = secsNow() * 100 + Math.floor(Math.random() * 100);   // no counter: pick a number nobody has
+  for (let i = 0; i < 5 && await dbGet(`pool_game${N}`); i++) N += 1000;
+  await dbPut(`pool_game${N}`, { host: hostKey, guest: guestKey, made: secsNow() });
+  return N;
+}
+
+function enterGame(N, myKey, oppKey, role) {
+  netInit(N, myKey, oppKey, role);
+  stopLobby({ joined: true });
+  settingsSheet.classList.remove('open');
+  settingsSheet.setAttribute('inert', '');
+  goTo('online');
+}
+
+function renderLobby() {
+  const first = lobby.queue[0];
+  const sig = JSON.stringify([lobby.note, lobby.players, [...lobby.asked], first && first.from, Boolean(lobby.join)]);
+  if (sig === lobby.sig) return;
+  lobby.sig = sig;
+  lobbyNote.textContent = lobby.note;
+  if (first) document.getElementById('inviteName').textContent = shownName(first.from);
+  inviteBox.classList.toggle('down', Boolean(first) && !lobby.join);
+  playerList.replaceChildren(...lobby.players.map(key => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = key;
+    b.disabled = Boolean(lobby.join);
+    b.className = lobby.asked.has(key) ? 'asked' : '';
+    b.textContent = shownName(key) + (lobby.asked.has(key) ? ' - asked' : '');
+    return b;
+  }));
+}
+
+playerList.addEventListener('click', async e => {
+  const key = e.target.dataset && e.target.dataset.key;
+  if (!key || lobby.join) return;
+  if (!myName || !lobby.key) {   // no username yet: the username box flashes red
+    nameBox.placeholder = 'Enter a username first!';
+    clearTimeout(nameBox.phTimer);
+    nameBox.phTimer = setTimeout(() => { nameBox.placeholder = 'username...'; }, 3000);
+    nameBox.focus();
+    return;
+  }
+  try {
+    if (lobby.asked.has(key)) { lobby.asked.delete(key); renderLobby(); await dbDel(reqPath(key, lobby.key)); }
+    else { await dbPut(reqPath(key, lobby.key), { t: msNow(), s: 0 }); lobby.asked.add(key); lobby.note = 'Asked ' + shownName(key) + '. Waiting for an answer...'; }
+  } catch (err) { lobby.note = 'Cannot reach the server.'; }
+  renderLobby();
+});
+
+async function answerInvite(yes) {
+  const first = lobby.queue[0];
+  if (!first || !lobby.key || lobby.join) return;
+  lobby.queue.shift();
+  try {
+    await dbPatch(reqPath(lobby.key, first.from), { s: yes ? 1 : 2 });
+    if (yes) startJoin(first.from, false);
+  } catch (e) { lobby.note = 'Cannot reach the server.'; }
+  renderLobby();
+}
+document.getElementById('inviteYes').addEventListener('click', () => answerInvite(true));
+document.getElementById('inviteNo').addEventListener('click', () => answerInvite(false));
+
+// entering a name connects; changing it deletes the old key and makes a new one; clearing it disconnects
+async function renameMe() {
+  const next = cleanName(nameBox.value);
+  nameBox.value = next;
+  if (next === myName) return;
+  myName = next;
+  try { localStorage.setItem('soccerPoolName', myName); } catch (e) {}
+  if (!lobby.active) return;
+  for (let i = 0; i < 40 && lobby.busy; i++) await new Promise(r => setTimeout(r, 50));
+  lobby.busy = true;
+  try {
+    const old = lobby.key;
+    if (old) {
+      for (const target of lobby.asked) quiet(dbDel(reqPath(target, old)));
+      lobby.asked.clear();
+      lobby.key = null;
+      lobby.players = []; lobby.queue = [];
+      quiet(dbDel(reqPath(old)));
+      if (myName) {
+        lobby.key = claimed(await claimKey(myName));
+        await dbPut(roomPath(lobby.key), secsNow());
+      }
+      await dbDel(roomPath(old));
+    }
+    lobby.note = myName ? 'Connecting...' : '';
+  } catch (e) {}
+  lobby.busy = false;
+  lobby.sig = '';
+  renderLobby();
+  lobbyTick();
+}
+// where each tab sits across the sheet, so the squares carry on across them
+function alignTabs() {
+  const sheet = settingsSheet.getBoundingClientRect().left;
+  for (const tab of [document.getElementById('setClose'), nameBox]) tab.style.setProperty('--dx', (tab.getBoundingClientRect().left - sheet) + 'px');
+}
+window.addEventListener('resize', alignTabs);
+nameBox.addEventListener('change', renameMe);
+nameBox.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nameBox.blur(); });
+
+// ============================================================================
+// A match. Both players run the same physics, so only moves cross the network:
+//   hb_h / hb_g       each side's clock, ticking while they are there
+//   bye_h / bye_g     set when someone leaves
+//   ready_h           the host is ready: a fingerprint of the host's formation
+//   pos_g             the guest's formation, sent once the host is ready
+//   reveal            the host's formation, its salt, and who goes first (0 host, 1 guest)
+//   ack               the guest has all of that
+//   shots/<k>         shot k: piece, angle, speed (rounded so both sides get the same numbers)
+//   sync/<k>          where everything ended up after shot k, from the player who took it
+// The host is Blue (left), the guest Red (right).
+// ============================================================================
+let net = null;
+const pad3 = n => String(n).padStart(3, '0');
+
+// a small non-secret fingerprint (cyrb53)
+function fingerprint(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+function netInit(N, myKey, oppKey, role) {
+  net = {
+    N, role, myKey, oppKey, base: `pool_game${N}`, oppName: shownName(oppKey),
+    team: role === 'host' ? LEFT : RIGHT, oppTeam: role === 'host' ? RIGHT : LEFT,
+    timer: 0, busy: false, ticks: 0, fails: 0, left: false, oppGone: false, oppHb: { v: undefined, at: Date.now() }, since: Date.now(),
+    myReady: false, secret: null, sentPos: false, hostPrint: null, revealed: false, first: 0, started: false,
+    shotNo: 0, flight: null, flightMine: false, queued: null, needSync: null, syncDone: -1, outbox: []
+  };
+}
+
+function netBegin() {   // the match page is up: start talking
+  net.timer = setInterval(netTick, 250);
+  netTick();
+}
+
+function endNet() {
+  const n = net;
+  if (!n) return;
+  net = null;
+  simRandom = Math.random;
+  n.left = true;
+  clearInterval(n.timer);
+  const mine = n.role === 'host' ? 'h' : 'g', theirs = mine === 'h' ? 'g' : 'h';
+  (async () => {
+    try {
+      await dbPut(`${n.base}/bye_${mine}`, 1);
+      if (n.oppGone || await dbGet(`${n.base}/bye_${theirs}`)) await dbDel(n.base);   // the last one out clears the room
+    } catch (e) {}
+  })();
+}
+
+function oppLeft(n, lost) {
+  if (n.left) return;
+  n.left = true;
+  n.oppGone = true;
+  clearInterval(n.timer);
+  popBanner(n.oppName + ' left!', n.oppTeam);   // the only thing the game announces about the connection
+  if (!win) setTimeout(() => { if (net === n && mode === 'online') goTo('menu'); }, 3200);
+}
+
+const quantised = list => list.map(p => `${Math.round(p.x * 10)},${Math.round(p.y * 10)}`).join(';');
+function placeFrom(team, text) {
+  const mine = pucks.filter(p => p.team === team);
+  text.split(';').forEach((pair, i) => {
+    const [x, y] = pair.split(',').map(Number);
+    if (mine[i] && Number.isFinite(x) && Number.isFinite(y)) Object.assign(mine[i], { x: x / 10, y: y / 10 });
+  });
+}
+
+function netReadyClick() {
+  if (net.myReady) return;
+  const mine = pucks.filter(p => p.team === net.team);
+  mine.forEach(p => Object.assign(p, { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }));   // the same numbers on both screens
+  net.myReady = true;
+  setReady(net.team, true);
+  if (net.role === 'host') {
+    const pos = quantised(mine), salt = Math.random().toString(36).slice(2, 10);
+    net.secret = { pos, salt, first: Math.random() < .5 ? 0 : 1 };
+    net.outbox.push({ path: `${net.base}/ready_h`, value: fingerprint(pos + salt) });
+    netKick();
+  }
+}
+
+function netStart() {
+  net.started = true;
+  setReady(net.oppTeam, true);   // both sides are in: the match begins (and says who goes first)
+}
+
+function netKick() { if (!net.busy) netTick(); }
+
+async function netTick() {
+  const n = net;
+  if (!n || n.busy || n.left) return;
+  n.busy = true;
+  try {
+    const mine = n.role === 'host' ? 'h' : 'g', theirs = mine === 'h' ? 'g' : 'h', base = n.base;
+    n.ticks++;
+    // things I have to say
+    if (n.ticks % 8 === 1) await dbPut(`${base}/hb_${mine}`, secsNow());
+    while (n.outbox.length) {
+      await dbPut(n.outbox[0].path, n.outbox[0].value);
+      n.outbox.shift();
+    }
+    // things to listen for
+    const reads = { hb: dbGet(`${base}/hb_${theirs}`), bye: dbGet(`${base}/bye_${theirs}`) };
+    if (!n.started) {
+      if (n.role === 'host') {
+        if (n.secret && !n.revealed) reads.posg = dbGet(`${base}/pos_g`);
+        if (n.revealed) reads.ack = dbGet(`${base}/ack`);
+      } else {
+        if (n.myReady && !n.sentPos) reads.readyh = dbGet(`${base}/ready_h`);
+        if (n.sentPos) reads.reveal = dbGet(`${base}/reveal`);
+      }
+    } else {
+      if (!n.queued) reads.shot = dbGet(`${base}/shots/${pad3(n.shotNo)}`);
+      if (n.needSync !== null) reads.sync = dbGet(`${base}/sync/${pad3(n.needSync)}`);
+    }
+    const got = {};
+    await Promise.all(Object.entries(reads).map(async ([key, promise]) => { got[key] = await promise; }));
+    if (net !== n || n.left) return;
+    n.fails = 0;
+
+    if (got.bye) return oppLeft(n, false);
+    if (got.hb !== n.oppHb.v) n.oppHb = { v: got.hb, at: Date.now() };
+    else if (Date.now() - n.oppHb.at > (got.hb == null ? 40000 : STALE_MS)) return oppLeft(n, true);
+
+    if (n.role === 'host') {
+      if (got.posg) {
+        placeFrom(n.oppTeam, got.posg);
+        n.revealed = true;
+        n.outbox.push({ path: `${base}/reveal`, value: { pos: n.secret.pos, salt: n.secret.salt, first: n.secret.first } });
+      }
+      if (got.ack) { n.first = n.secret.first; netStart(); }
+    } else {
+      if (got.readyh) {
+        n.hostPrint = got.readyh;
+        n.sentPos = true;
+        n.outbox.push({ path: `${base}/pos_g`, value: quantised(pucks.filter(p => p.team === n.team)) });
+      }
+      if (got.reveal) {
+        if (fingerprint(got.reveal.pos + got.reveal.salt) !== n.hostPrint) { popBanner(n.oppName + ' left!', n.oppTeam); n.left = true; setTimeout(() => goTo('menu'), 3200); return; }
+        placeFrom(n.oppTeam, got.reveal.pos);
+        n.first = got.reveal.first;
+        await dbPut(`${base}/ack`, 1);   // "I have all of it"
+        netStart();
+      }
+    }
+    if (typeof got.shot === 'string' && !n.queued) {
+      const [idx, a, s, aimMs] = got.shot.split('|').map(Number);
+      n.queued = { k: n.shotNo, idx, a, s, aimMs: aimMs || 0 };
+    }
+    if (got.sync && n.needSync !== null) {
+      applySync(got.sync);
+      n.syncDone = n.needSync;
+      n.needSync = null;
+    }
+  } catch (e) {
+    n.fails++;
+    if (n.fails > 120) oppLeft(n, true);
+  } finally {
+    n.busy = false;
+  }
+}
+
+// ---- moves ------------------------------------------------------------------
+const netCanShoot = () => net.started && net.syncDone >= net.shotNo - 1 && !net.outbox.length && !net.queued && net.flight === null;
+const velocityOf = (a, s) => ({ vx: Math.cos(a / 10000) * (s / 10), vy: Math.sin(a / 10000) * (s / 10) });
+
+function netLaunch(puck, velocity, aimMs) {
+  const a = Math.round(Math.atan2(velocity.vy, velocity.vx) * 10000), s = Math.round(Math.hypot(velocity.vx, velocity.vy) * 10);
+  const k = net.shotNo++;
+  seedSim(k);
+  launch(puck, velocityOf(a, s));   // the rounded shot, which is what the other side will play
+  net.flight = k;
+  net.flightMine = true;
+  net.outbox.push({ path: `${net.base}/shots/${pad3(k)}`, value: `${pucks.indexOf(puck)}|${a}|${s}|${Math.round(aimMs)}` });
+  netKick();
+}
+
+// runs every frame: plays the other side's shot when the table is ready for it,
+// and notices when a shot has finished
+function netFrame() {
+  const n = net;
+  if (mode !== 'online' || !n || n.left || !n.started || win || phase !== 'play') return;
+  const q = n.queued;
+  if (q && turn === n.oppTeam && awaitingMove() && n.syncDone >= n.shotNo - 1 && n.flight === null) {
+    n.queued = null;
+    const puck = pucks[q.idx];
+    if (puck && puck.team === n.oppTeam && Number.isFinite(q.a) && Number.isFinite(q.s)) {
+      const t = stats.teams[puck.team];
+      t.aimSum += q.aimMs / 1000;
+      t.aimShots++;
+      seedSim(q.k);
+      launch(puck, velocityOf(q.a, q.s));
+      n.flight = n.shotNo++;
+      n.flightMine = false;
+      n.outbox.push({ path: `${n.base}/shotack/${pad3(q.k)}`, value: 1 });
+      netKick();
+    }
+    return;
+  }
+  if (n.flight !== null && awaitingMove()) {   // the shot has played out
+    const k = n.flight;
+    n.flight = null;
+    bodies.forEach(b => Object.assign(b, { x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10 }));   // rest on tenths: the same table on both sides
+    if (n.flightMine) {
+      n.outbox.push({ path: `${n.base}/sync/${pad3(k)}`, value: syncText() });
+      n.syncDone = k;
+      netKick();
+    } else n.needSync = k;
+  }
+}
+
+// where everything is, to a tenth of a pixel, and the score
+const syncText = () => `${score.blue},${score.red}|${quantised(bodies)}`;
+// both sides should agree already; if they somehow don't, the shooter's table wins
+function applySync(text) {
+  const [scores, spots] = String(text).split('|');
+  const list = spots.split(';').map(pair => pair.split(',').map(Number));
+  if (list.length !== bodies.length) return;
+  const off = bodies.some((b, i) => Math.round(b.x * 10) !== list[i][0] || Math.round(b.y * 10) !== list[i][1]);
+  if (off) bodies.forEach((b, i) => Object.assign(b, { x: list[i][0] / 10, y: list[i][1] / 10, vx: 0, vy: 0, tween: null }));
+  const [blue, red] = scores.split(',').map(Number);
+  if (!win && (blue !== score.blue || red !== score.red) && Number.isFinite(blue + red)) { score.blue = blue; score.red = red; showScore(); }
+}
+
+// closing the tab: leave the waiting room, say goodbye
+window.addEventListener('pagehide', () => {
+  const send = (method, path, body) => { try { fetch(`${DB_URL}/${path}.json`, { method, keepalive: true, body: body === undefined ? undefined : JSON.stringify(body) }); } catch (e) {} };
+  if (lobby.active && lobby.key) { send('DELETE', roomPath(lobby.key)); send('DELETE', reqPath(lobby.key)); }
+  if (net && !net.left) send('PUT', `${net.base}/bye_${net.role === 'host' ? 'h' : 'g'}`, 1);
 });
 
 window.addEventListener('resize', resize);
