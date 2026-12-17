@@ -2718,7 +2718,7 @@ let botSetup = { index: 0, flip: 1 };
 function setBotFormation(index = Math.floor(Math.random() * BOT_FORMATIONS.length),
                          flip = Math.random() < .5 ? -1 : 1) {   // either way up
   botSetup = { index, flip };
-  const spots = BOT_LEVEL === 'alpha' ? ALPHA_FORMATION : BOT_FORMATIONS[index];
+  const spots = ALPHA_FORMATION;   // every bot defends the way Alpha does
   const team = pucks.filter(p => p.team === BOT_TEAM).sort((a, b) => b.keeper - a.keeper);
   team.forEach((p, i) => Object.assign(p, zoneClamp(p, FIELD.right - spots[i][0], CY + spots[i][1] * flip)));
 }
@@ -5049,8 +5049,6 @@ window.addEventListener('pagehide', () => {
 });
 
 window.addEventListener('resize', resize);
-// Escape also returns to the menu.
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && mode !== 'menu') goTo('menu'); });
 resize();
 scatterLetters();
 requestAnimationFrame(frame);
