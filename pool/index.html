@@ -76,6 +76,9 @@
   #chatInput { flex: 1 1 auto; min-width: 0; padding: 8px 10px; border: 3px solid #000; border-radius: 10px; font: var(--cs) system-ui, sans-serif; }
   #chatSend { padding: 8px 14px; border: 3px solid #000; border-radius: 10px; background: #00c3f2; font: 600 var(--cs) system-ui, sans-serif; cursor: pointer; }
   /* a match left in progress: a popup with a black background */
+  #outdated { position: fixed; inset: 0; z-index: 2147483647; display: none; place-items: center; background: #000; color: #ff3b30; text-align: center;
+    font: 700 clamp(30px, 6vw, 64px) system-ui, sans-serif; letter-spacing: .04em; }
+  #outdated.on { display: grid; }
   #rejoin { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(0,0,0,.55); }
   #rejoin[hidden] { display: none; }
   #rejoinBox { width: min(460px, 90vw); box-sizing: border-box; padding: 22px 24px 24px; background: #000; color: #fff; border: 3px solid #fff; border-radius: 18px; text-align: center;
@@ -414,6 +417,7 @@
 <div id="after" hidden>
   <button id="toMenu" type="button" title="Hold to return">Main menu<span class="fill" aria-hidden="true">Main menu</span></button><button id="recapBtn" type="button">Show recap</button><button id="copyReplay" type="button">Copy replay</button><button id="again" type="button">Play again</button>
 </div>
+<div id="outdated" role="alertdialog" aria-label="Outdated version">Outdated version!</div>
 <div id="rejoin" hidden>
   <div id="rejoinBox" role="alertdialog" aria-labelledby="rejoinText">
     <p id="rejoinText"></p>
@@ -1243,7 +1247,9 @@ function statsGoal(team) {
 function hitWall(b, nx, ny, post) {   // (nx, ny) points into the wall
   const into = b.vx * nx + b.vy * ny;
   if (into <= 0) return;
-  if (soundLive && b.isBall && !b.scored && into > 50) (post ? sfx.post : sfx.wall)(Math.min(1, into / 900));
+  // the post's ring counts twice as wide for the ear
+  const nearPost = post || POSTS.some(([px, py]) => Math.hypot(px - b.x, py - b.y) < b.r * 2);
+  if (soundLive && b.isBall && !b.scored && into > 50) (nearPost ? sfx.post : sfx.wall)(Math.min(1, into / 900));
   if (statsLive && b.isBall && !b.scored) statsWall(into);
   const inNet = b.x < FIELD.left || b.x > FIELD.right;
   // a ball that is fully in loses all its speed into the net
@@ -1323,12 +1329,13 @@ function bounceOffWalls(b) {
 // How far (in radii) the centre is from the goal line when the limit is hit.
 // 0 means half of the disc is inside; 0.404 means a quarter of it is.
 const BOUNCER_LIMIT = 0;
-const GOALIE_LIMIT = 0.404;
+// like the bouncers: a goalie is put back once half of it is in the goal (replays from the first version used a quarter)
+const goalieLimit = () => mode === 'replay' && replayData && replayData.ver === 1 ? 0.404 : 0;
 
 // Returns the x of the goal line the puck has gone too far into, or null.
 function goalEntered(p) {
   if (p.y < GOAL.top || p.y > GOAL.bottom) return null;
-  const limit = p.r * (p.keeper ? GOALIE_LIMIT : BOUNCER_LIMIT);
+  const limit = p.r * (p.keeper ? goalieLimit() : BOUNCER_LIMIT);
   if (p.x - FIELD.left <= limit) return FIELD.left;
   if (FIELD.right - p.x <= limit) return FIELD.right;
   return null;
@@ -1773,7 +1780,7 @@ function drawFaded(alpha, paint) {
 function drawPieces() {
   const ends = mode === 'playground' && showEnds.checked && (isMoving() || (aim && launchVelocity(aim))) ? predict() : null;
   const moves = b => ends && Math.hypot(ends[bodies.indexOf(b)].x - b.x, ends[bodies.indexOf(b)].y - b.y) > 2;
-  const ringed = p => mode === 'playground' || (mode !== 'replay' && (placing() ? !ready[p.team] : p.team === turn && awaitingMove()));
+  const ringed = p => mode === 'playground' || (mode !== 'replay' && (placing() ? !ready[p.team] : p.team === turn && awaitingMove() && turnConfirmed()));
   const paint = b => b.isBall ? drawBall(b) : drawPuck(b);
   // the dotted ring turns white on whatever can be repositioned by hand
   const movable = b => repositioning() || (placing() && !b.isBall && !ready[b.team]);
@@ -1807,6 +1814,8 @@ const nameOf = team => team === 'red' ? 'Red' : 'Blue';
 
 // True when the player whose turn it is may make their move.
 const awaitingMove = () => !moveTaken && !celebration && !isMoving();
+// online, a turn only counts once the other side's last shot has been confirmed
+const turnConfirmed = () => mode !== 'online' || !net || (net.started && net.syncDone >= net.shotNo - 1 && !net.outbox.length && !net.queued && net.flight === null);
 const canLaunch = p => !p.tween && (mode === 'playground' || (mode !== 'replay' && phase === 'play' && p.team === turn && awaitingMove() && !(mode === 'bot' && p.team === BOT_TEAM)
   && (mode !== 'online' || (p.team === net.team && netCanShoot()))));
 
@@ -1895,7 +1904,8 @@ function setReady(team, value) {
     pucks.forEach(p => Object.assign(p, { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }));   // the same numbers every time it is played back
     kickoff = pucks.map(({ x, y }) => ({ x, y }));
     gameSeed = mode === 'online' ? net.N : Math.floor(Math.random() * 2147483647);
-    rec = { seed: gameSeed, first: turn === LEFT ? 0 : 1, blue: quantised(pucks.filter(p => p.team === LEFT)), red: quantised(pucks.filter(p => p.team === RIGHT)), bot: mode === 'bot' ? BOT_LEVEL : '', shots: [] };
+    rec = { seed: gameSeed, first: turn === LEFT ? 0 : 1, blue: quantised(pucks.filter(p => p.team === LEFT)), red: quantised(pucks.filter(p => p.team === RIGHT)), bot: mode === 'bot' ? BOT_LEVEL : '', shots: [], keys: [],
+           names: mode === 'online' && net ? (net.role === 'host' ? [shownName(net.myKey), net.oppName] : [net.oppName, shownName(net.myKey)]) : ['', ''] };
     needSnap = false;
     document.getElementById('ready').hidden = true;
   }
@@ -2053,7 +2063,7 @@ let announce = false;   // a new turn is waiting to be announced
 
 function updateBanner() {
   if (mode === 'replay') { announce = false; return; }   // a replay has no turn announcements
-  if (!announce || !versus() || phase !== 'play' || !awaitingMove()) return;
+  if (!announce || !versus() || phase !== 'play' || !awaitingMove() || !turnConfirmed()) return;
   if (mode === 'online' && net && net.deadline) return;   // the forfeit countdown has the tab
   announce = false;
   scorer = null;
@@ -2213,6 +2223,9 @@ function snapAtRest() {
   if (!needSnap || !versus() || phase !== 'play' || !awaitingMove()) return;
   needSnap = false;
   bodies.forEach(b => Object.assign(b, { x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10 }));
+  // where the shot ended: a replay is set back to this, so another machine cannot drift away from the real match
+  if (mode === 'replay') { const key = replayData && replayData.keys && replayData.keys[replayAt - 1]; if (key) applySync(key); }
+  else if (rec && rec.shots.length) rec.keys[rec.shots.length - 1] = syncText();
 }
 
 function launch(puck, velocity) {
@@ -3046,16 +3059,26 @@ function recapRowsAll() {
   ];
 }
 
+// who played, for the tab and the recap: { blue, red } as shown, plus the bot's name when there is one
+const botLabel = level => level === 'alpha' ? 'Alpha' : PG_NAMES[level];
+function whoPlayed() {
+  const src = mode === 'replay' ? replayData : rec;
+  const names = src && src.names;
+  const bot = mode === 'bot' ? BOT_LEVEL : mode === 'replay' ? replayData.bot : '';
+  if (names && names[0] && names[1]) return { blue: names[0], red: names[1], online: true };
+  if (bot) return { blue: 'Blue', red: botLabel(bot), bot };
+  return { blue: 'Blue', red: 'Red' };
+}
 function buildRecap() {
   const B = stats.teams.blue, R_ = stats.teams.red;
-  const botName = mode === 'bot' ? BOT_LEVEL : mode === 'replay' ? replayData.bot : '';
-  const redName = botName ? `Red - ${PG_NAMES[botName]}` : 'Red';
+  const who = whoPlayed();
+  const redName = who.bot ? `Red - ${who.red}` : who.red;
   const winner = score.blue > score.red ? 'blue' : 'red', drawn = score.blue === score.red;
   const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  let html = `<h2 class="${drawn ? '' : winner}">${drawn ? 'Level' : winner === 'blue' ? 'Blue wins' : esc(redName) + ' wins'}</h2>
+  let html = `<h2 class="${drawn ? '' : winner}">${drawn ? 'Level' : esc(winner === 'blue' ? who.blue : who.red) + ' wins'}</h2>
     <div class="final"><span class="blue">${score.blue}</span> - <span class="red">${score.red}</span></div>
     <div class="sub">${knownOnly() ? '' : fmtTime(stats.clock) + ' of play, '}${B.shots + R_.shots} shots</div>
-    <div class="names"><span class="blue">Blue</span><span class="red">${esc(redName)}</span></div>`;
+    <div class="names"><span class="blue">${esc(who.blue)}</span><span class="red">${esc(redName)}</span></div>`;
   for (const { title, rows } of recapRows()) {
     html += `<h3>${title}</h3>`;
     for (const [label, b, r, fmt, better] of rows) {
@@ -3092,28 +3115,88 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && !recap.hidde
 
 // ---- Replays ------------------------------------------------------------------
 // A replay is the formations, who went first, the seed and every rounded shot, written as one string.
-const REPLAY_TAG = 'SPR1';
+const REPLAY_TAG = 'SPR6';   // SPR3 ends with the number of shots and a check of them, so a cut-off copy is noticed
 const toB64 = text => btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromB64 = text => atob(text.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - text.length % 4) % 4));
+const shotCheck = text => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0; return h.toString(36); };
+let replayWhy = '';
+// SPR5 packs it all into bytes: the formations, each shot (piece, angle, power, aim time), and where
+// everything ended up after each shot (two bytes for each of x and y, in tenths), then a check on all of it.
+const BOT_ORDER = ['easy', 'hard', 'impossible', 'alpha'];
+const hashBytes = list => { let h = 2166136261; for (const v of list) h = Math.imul(h ^ v, 16777619) >>> 0; return h; };
 function encodeReplay(r) {
-  return toB64([REPLAY_TAG, r.seed, r.first, r.blue, r.red, r.bot || '-', r.shots.map(q => q.join(',')).join(';')].join('|'));
+  const out = [83, 80, 82, 54];   // "SPR6"
+  const u8 = v => out.push(v & 255), u16 = v => { u8(v >> 8); u8(v); }, u32 = v => { u16(v >>> 16); u16(v); };
+  u32(r.seed); u8(r.first); u8(r.bot ? BOT_ORDER.indexOf(r.bot) + 1 : 0);
+  for (const name of (r.names || ['', ''])) { const bytes = Array.from(new TextEncoder().encode(String(name).slice(0, 40))); u8(bytes.length); bytes.forEach(u8); }
+  for (const side of [r.blue, r.red]) { const list = side.split(';'); u8(list.length); for (const pr of list) { const [x, y] = pr.split(',').map(Number); u16(x); u16(y); } }
+  u16(r.shots.length);
+  for (const [idx, a, sp, aim] of r.shots) { u8(idx); u16(a + 32768); u16(Math.min(sp, 65535)); u16(aim < 0 ? 65535 : Math.min(aim, 65534)); }
+  const keys = r.shots.map((_, i) => String((r.keys || [])[i] || ''));
+  u8(Math.max(0, ...keys.map(k => k ? k.split('|')[1].split(';').length : 0)));   // bodies in a key
+  for (const k of keys) {
+    if (!k) { u8(255); continue; }
+    const [sc, spots] = k.split('|'), [bl, rd] = sc.split(',').map(Number);
+    u8(bl); u8(rd);
+    for (const pr of spots.split(';')) { const [x, y] = pr.split(',').map(Number); u16(x + 8000); u16(y + 8000); }
+  }
+  u32(hashBytes(out));
+  return toB64(String.fromCharCode(...out));
+}
+function decodeBinary(raw) {
+  const bytes = Array.from(raw, c => c.charCodeAt(0));
+  let at = 4;
+  const need = n => { if (at + n > bytes.length) throw new Error('short'); };
+  const u8 = () => { need(1); return bytes[at++]; }, u16 = () => (u8() << 8) | u8(), u32 = () => (u16() * 65536) + u16();
+  replayWhy = '';
+  if (bytes.length < 12 || hashBytes(bytes.slice(0, -4)) !== ((bytes.slice(-4).reduce((a, v) => a * 256 + v, 0)) >>> 0)) { replayWhy = 'cut'; return null; }
+  const seed = u32(), first = u8(), botIx = u8();
+  const names = ['', ''];
+  if (bytes[3] === 54) for (let i = 0; i < 2; i++) { const n = u8(); need(n); names[i] = new TextDecoder().decode(new Uint8Array(bytes.slice(at, at + n))); at += n; }
+  const per = pucks.filter(q => q.team === LEFT).length;
+  const sides = [0, 1].map(() => { const n = u8(); if (n !== per) throw new Error('bad'); const l = []; for (let i = 0; i < n; i++) l.push(u16() + ',' + u16()); return l.join(';'); });
+  const count = u16(), shots = [];
+  for (let i = 0; i < count; i++) { const idx = u8(), a = u16() - 32768, sp = u16(), aim = u16(); if (idx >= pucks.length) throw new Error('bad'); shots.push([idx, a, sp, aim === 65535 ? -1 : aim]); }
+  const nb = u8(), keys = [];
+  for (let i = 0; i < count; i++) {
+    const bl = u8();
+    if (bl === 255) { keys.push(''); continue; }
+    const rd = u8(), spots = [];
+    for (let j = 0; j < nb; j++) spots.push((u16() - 8000) + ',' + (u16() - 8000));
+    keys.push(`${bl},${rd}|${spots.join(';')}`);
+  }
+  if (at !== bytes.length - 4 || (first !== 0 && first !== 1) || (botIx && !BOT_ORDER[botIx - 1])) throw new Error('bad');
+  return { seed, first, blue: sides[0], red: sides[1], bot: botIx ? BOT_ORDER[botIx - 1] : '', names, shots, keys, ver: 5 };
 }
 function decodeReplay(str) {
   try {
     const clean = String(str).replace(/\s+/g, '');
     if (clean.length < 20) return null;
-    const parts = fromB64(clean).split('|');
-    if (parts.length !== 7 || parts[0] !== REPLAY_TAG) return null;
+    replayWhy = '';
+    const raw = fromB64(clean);
+    if (raw.startsWith('SPR5') || raw.startsWith('SPR6')) return decodeBinary(raw);
+    const parts = raw.split('|');
+    const v4 = parts[0] === 'SPR4', v3 = v4 || parts[0] === 'SPR3';
+    if (v3 && parts.length !== (v4 ? 10 : 9)) { replayWhy = 'cut'; return null; }   // the end of the string is missing
+    if (!v3 && (parts.length !== 7 || (parts[0] !== 'SPR2' && parts[0] !== 'SPR1'))) return null;
     const seed = Number(parts[1]), first = Number(parts[2]);
     const per = pucks.filter(q => q.team === LEFT).length;
     const okPos = t => t.split(';').length === per && t.split(';').every(pr => /^-?\d+,-?\d+$/.test(pr));
     if (!Number.isInteger(seed) || (first !== 0 && first !== 1) || !okPos(parts[3]) || !okPos(parts[4])) return null;
     const shots = parts[6] ? parts[6].split(';').map(x => x.split(',').map(Number)) : [];
     if (!shots.every(q => q.length === 4 && q.every(Number.isInteger) && q[0] >= 0 && q[0] < pucks.length)) return null;
+    if (v3 && (Number(parts[7]) !== shots.length || parts[8] !== shotCheck(parts[6]))) { replayWhy = 'cut'; return null; }
+    let keys = [];
+    if (v4) {
+      keys = parts[9].split('~');
+      if (keys.length !== shots.length) { replayWhy = 'cut'; return null; }
+      if (!keys.every(k => k === '' || /^\d+,\d+:(-?\d+,-?\d+;?)+$/.test(k))) return null;
+      keys = keys.map(k => k.replace(':', '|'));
+    }
     const bot = parts[5] === '-' ? '' : parts[5];
     if (bot && !PG_NAMES[bot]) return null;
-    return { seed, first, blue: parts[3], red: parts[4], bot, shots };
-  } catch (e) { return null; }
+    return { seed, first, blue: parts[3], red: parts[4], bot, shots, keys, ver: parts[0] === 'SPR1' ? 1 : 2 };   // SPR2 and SPR3 play the same
+  } catch (e) { replayWhy = /^[A-Za-z0-9_-]{40,}$/.test(String(str).replace(/\s+/g, '')) ? 'cut' : ''; return null; }
 }
 
 const copyBtn = document.getElementById('copyReplay');
@@ -3141,7 +3224,7 @@ function checkReplayBox() {
   const text = replayBox.value.trim();
   if (!text) { replayNote.textContent = ''; return; }
   const data = decodeReplay(text);
-  if (!data) { replayNote.textContent = 'That is not a valid replay.'; return; }
+  if (!data) { replayNote.textContent = replayWhy === 'cut' ? 'This replay is cut off. Copy the whole thing.' : 'That is not a valid replay.'; return; }
   replayNote.textContent = '';
   startReplay(data);
 }
@@ -3948,9 +4031,10 @@ function showScreen(next) {
     botTag.style.color = '#000';
   }
   if (next === 'replay') {
-    botTag.textContent = botTag.dataset.text = 'Replay';
-    botTag.style.background = '#fff';
-    botTag.style.color = '#000';
+    const who = whoPlayed();
+    botTag.textContent = botTag.dataset.text = who.online ? `${who.blue} vs ${who.red}` : who.bot ? `Vs. ${who.red}` : 'Red Vs. Blue';
+    botTag.style.background = who.bot ? LEVELS[who.bot].tab : '#fff';
+    botTag.style.color = who.bot ? LEVELS[who.bot].ink : '#000';
   }
   if (next === 'bot') {
     const name = levelTabs.find(b => b.dataset.level === BOT_LEVEL).textContent;
@@ -4434,6 +4518,8 @@ function enterGame(N, myKey, oppKey, role) {
   stopLobby({ joined: true });
   settingsSheet.classList.remove('open');
   settingsSheet.setAttribute('inert', '');
+  lobby.queue = [];
+  document.getElementById('invite').classList.remove('down');   // no request notice in the game
   goTo('online');
 }
 
@@ -4706,6 +4792,8 @@ function netRestore(g) {
       shootRounded(puck, a, sp, aimMs || 0, rec.shots.length);
       n.shotNo++;
       silentSettle();
+      const sy = g.sync && (Array.isArray(g.sync) ? g.sync[n.shotNo - 1] : g.sync[pad3(n.shotNo - 1)]);
+      if (typeof sy === 'string') { applySync(sy); if (rec) rec.keys[n.shotNo - 1] = sy; }
     }
   });
   n.syncDone = n.shotNo - 1;
@@ -4921,6 +5009,7 @@ async function netTick() {
       n.queued = { k: n.shotNo, idx, a, s, aimMs: aimMs || 0 };
     }
     if (got.sync && n.needSync !== null) {
+      if (rec) rec.keys[n.needSync] = String(got.sync);   // the shooter's table is the true one
       applySync(got.sync);
       n.syncDone = n.needSync;
       n.needSync = null;
@@ -5053,6 +5142,23 @@ resize();
 scatterLetters();
 requestAnimationFrame(frame);
 setTimeout(checkRejoin, 700);
+
+// ---- Version check. Firebase: pool_version (a number, starts at 0). ------------------------------
+// The database number is newer than this page: "Outdated version!" covers everything.
+// It is older (or missing): this page writes its own number. To release, raise POOL_VERSION.
+const POOL_VERSION = 4;
+async function checkVersion() {
+  try {
+    const raw = await dbGet('pool_version');
+    const remote = raw === null || raw === undefined ? -Infinity : Number(raw);
+    document.getElementById('outdated').classList.toggle('on', remote > POOL_VERSION);
+    if (remote < POOL_VERSION || Number.isNaN(remote)) quiet(dbPut('pool_version', POOL_VERSION));
+  } catch (e) {}   // no connection: leave things as they are
+}
+checkVersion();
+setInterval(checkVersion, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+
 </script>
 </body>
 </html>
