@@ -3325,8 +3325,12 @@ function endMenuHold() {
   toMenu.classList.remove('holding');
 }
 let holdSound = null;
-function startMenuHold() {
-  if (menuHold || changing) return;
+function startMenuHold() {   // after a match the button is instant: no hold
+  if (changing) return;
+  sfx.press();
+  goTo('menu');
+  return;
+  if (menuHold) return;
   holdSound = sfx.hold(MENU_HOLD_MS);
   toMenu.classList.add('holding');
   menuHold = setTimeout(() => { endMenuHold(); goTo('menu'); }, MENU_HOLD_MS);
@@ -3761,6 +3765,7 @@ let holdTimer = null, backSound = null;
 
 function startHold() {
   if (holdTimer) return;
+  if (mode === 'playground') { sfx.press(); leaveGame(); return; }   // playground: instant, no hold
   back.style.setProperty('--hold', HOLD_MS[mode] + 'ms');
   back.classList.add('holding');
   backSound = sfx.hold(HOLD_MS[mode]);
