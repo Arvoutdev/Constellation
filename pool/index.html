@@ -59,7 +59,7 @@
   #chatDot { display: inline-block; width: .6em; height: .6em; margin-left: .5em; border-radius: 50%; background: #e63a2e; border: 2px solid #000; }
   #chatDot[hidden] { display: none; }
   #chatBox { position: fixed; z-index: 25; bottom: 0; right: 4vw; width: min(380px, 92vw); height: min(56vh, 20em); font-size: 19px; display: flex; flex-direction: column; box-sizing: border-box;
-    background: #fff; border: 4px solid #000; border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 5px 6px 0 rgba(0,0,0,.22); font: 16px/1.3 system-ui, sans-serif; }
+    background: rgba(255,255,255,.5); border: 4px solid #000; border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 5px 6px 0 rgba(0,0,0,.22); font: 16px/1.3 system-ui, sans-serif; }
   #chatBox.left { right: auto; left: 4vw; }
   /* the title and Close are tabs over the panel's top edge, like the settings sheet's */
   #chatHead { position: absolute; left: 14px; right: 14px; bottom: 100%; display: flex; justify-content: flex-end; align-items: flex-end; pointer-events: none; }
@@ -74,6 +74,27 @@
   #chatForm { display: flex; gap: 8px; padding: 8px 10px 10px; border-top: 3px solid #000; }
   #chatInput { flex: 1 1 auto; min-width: 0; padding: 8px 10px; border: 3px solid #000; border-radius: 10px; font: 16px system-ui, sans-serif; }
   #chatSend { padding: 8px 14px; border: 3px solid #000; border-radius: 10px; background: #00c3f2; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+  /* a match left in progress: a popup with a black background */
+  #rejoin { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(0,0,0,.55); }
+  #rejoin[hidden] { display: none; }
+  #rejoinBox { width: min(460px, 90vw); box-sizing: border-box; padding: 22px 24px 24px; background: #000; color: #fff; border: 3px solid #fff; border-radius: 18px; text-align: center;
+    font: 400 clamp(17px, 3vw, 24px)/1.35 Dotfont, system-ui, sans-serif; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  #rejoinText { margin: 0 0 18px; }
+  #rejoinBtns, #rejoinOkRow { display: flex; gap: 14px; justify-content: center; }
+  #rejoinBtns[hidden], #rejoinOkRow[hidden] { display: none; }
+  #rejoinBox button { flex: 0 1 150px; padding: 11px 18px; border: 3px solid #fff; border-radius: 12px; color: #000; font: inherit; cursor: pointer; }
+  #rejoinYes { background: #3fd45a; } #rejoinNo { background: #ff5f57; } #rejoinOk { background: #fff; }
+  #rejoinBox button:disabled { opacity: .5; cursor: default; }
+  /* the replay's controls */
+  #replayBar { position: fixed; z-index: 20; bottom: -18px; left: 50%; translate: -50% 0; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; }
+  #replayBar > * { pointer-events: auto; padding: 14px 16px 32px; border: 4px solid #000; border-radius: 18px 18px 0 0; background: #fff; color: #000;
+    font: clamp(14px, 2.4vw, 22px)/1.2 Dotfont, system-ui, sans-serif; box-shadow: 5px 6px 0 rgba(0,0,0,.22); }
+  #replayBar button { cursor: pointer; min-width: min(110px, 24vw); transition: transform .12s ease-out; }
+  #replayBar span { pointer-events: none; padding-left: 14px; padding-right: 14px; }
+  @media (hover: hover) { #replayBar button:not(:disabled):hover { transform: translateY(-8px); background: #000; color: #fff; } }
+  #replayBar button:disabled { opacity: .45; cursor: default; }
+  #replayBox { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 3px solid #000; border-radius: 12px; font: 15px/1.3 monospace; resize: none; word-break: break-all; }
+  #replayNote { min-height: 1.3em; margin: 6px 0 0; font: 600 15px system-ui, sans-serif; color: #c0332b; }
   /* turn announcement: a tab twice as wide as a ready tab */
   #banner { position: fixed; bottom: -18px; left: 50%; translate: -50% 0; width: min(340px, 90vw); box-sizing: border-box;
             padding: 14px 8px 32px; border: 4px solid #000; border-radius: 18px 18px 0 0; text-align: center; color: #000;
@@ -135,7 +156,7 @@
     #recapPanel .totals { gap: 2px 14px; }
     #recapClose { margin-top: 10px; padding: 5px 20px; font-size: 16px; border-width: 3px; }
   }
-  #settingsTab[hidden] { display: none; }
+  #settingsTab[hidden], #viewReplay[hidden], #replayBar[hidden] { display: none; }
     #settingsSheet { position: fixed; left: 50%; bottom: 0; z-index: 7; width: min(760px, 100vw);
     transform: translate(-50%, 110%); transition: transform .35s cubic-bezier(.7, 0, .84, 0), visibility 0s .35s; visibility: hidden;
     background: #fff; color: #000; border: 4px solid #000; border-bottom: 0; border-radius: 14px 14px 0 0;
@@ -205,13 +226,14 @@
   @media (hover: hover) { #settingsSheet #setClose:hover { background: #fff; color: #000; height: 58px; } }
   #settingsSheet #setClose:active { transform: none; }
   #settingsSheet { padding-bottom: 26px; }
-  #settingsTab { position: fixed; top: -18px; left: 8px; z-index: 2; padding: 30px 12px 8px; border: 4px solid #000; border-radius: 0 0 14px 14px;
+  #settingsTab, #viewReplay { position: fixed; top: -18px; left: 8px; z-index: 2; padding: 30px 12px 8px; border: 4px solid #000; border-radius: 0 0 14px 14px;
           background: #fff; color: #000; font: clamp(12px, 1.6vw, 16px)/1.2 Dotfont, system-ui, sans-serif; cursor: pointer;
           box-shadow: 5px 6px 0 rgba(0,0,0,.22); transition: transform .12s ease-out, background-color .12s, color .12s; }
-  @media (hover: hover) { #settingsTab:hover { transform: translateY(6px); background: #000; color: #fff; } }
-  #settingsTab:active { transform: translateY(-6px); }
-  body.alpha #settingsTab { border-color: #fff; background: #000; color: #ff2d20; }
-  @media (hover: hover) { body.alpha #settingsTab:hover { background: #5c0000; } }
+  @media (hover: hover) { #settingsTab:hover, #viewReplay:hover { transform: translateY(6px); background: #000; color: #fff; } }
+  #settingsTab:active, #viewReplay:active { transform: translateY(-6px); }
+  #viewReplay { left: 130px; }
+  body.alpha #settingsTab, body.alpha #viewReplay { border-color: #fff; background: #000; color: #ff2d20; }
+  @media (hover: hover) { body.alpha #settingsTab:hover, body.alpha #viewReplay:hover { background: #5c0000; } }
   #back { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   /* it hangs from the top, so it pops out downward and presses upward */
   #back { position: fixed; top: -18px; left: 8px; z-index: 2; max-width: 22vw; padding-top: 32px; padding-bottom: 14px;
@@ -350,6 +372,8 @@
   <form id="chatForm" autocomplete="off"><input id="chatInput" maxlength="200" placeholder="Type a message..." aria-label="Chat message"><button id="chatSend" type="submit">Send</button></form>
 </div>
 <button id="settingsTab" type="button">Settings</button>
+<button id="viewReplay" type="button">View replay</button>
+<div id="replayBar" hidden><button id="rpPrev" type="button">Prev</button><span id="rpInfo"></span><button id="rpNext" type="button">Next</button></div>
 <button id="back" type="button" hidden title="Hold to return">Main menu<span class="fill" aria-hidden="true">Main menu</span></button>
 <div id="testing" hidden><button id="pgLevel" type="button">No Bot</button><button id="pgShow" type="button">Show Bot Move</button></div>
 <div id="score" role="status" hidden><span id="blueScore">0</span><span class="dash">-</span><span id="redScore">0</span></div>
@@ -375,7 +399,14 @@
 <div id="botTag" hidden></div>
 <div id="alphaGuy" hidden><div id="alphaSpeech" role="status"></div><canvas id="alphaFace" aria-label="Alpha"></canvas></div>
 <div id="after" hidden>
-  <button id="toMenu" type="button" title="Hold to return">Main menu<span class="fill" aria-hidden="true">Main menu</span></button><button id="recapBtn" type="button">Show recap</button><button id="again" type="button">Play again</button>
+  <button id="toMenu" type="button" title="Hold to return">Main menu<span class="fill" aria-hidden="true">Main menu</span></button><button id="recapBtn" type="button">Show recap</button><button id="copyReplay" type="button">Copy replay</button><button id="again" type="button">Play again</button>
+</div>
+<div id="rejoin" hidden>
+  <div id="rejoinBox" role="alertdialog" aria-labelledby="rejoinText">
+    <p id="rejoinText"></p>
+    <div id="rejoinBtns"><button id="rejoinYes" type="button">Rejoin</button><button id="rejoinNo" type="button">Forfeit</button></div>
+    <div id="rejoinOkRow" hidden><button id="rejoinOk" type="button">OK</button></div>
+  </div>
 </div>
 <div id="settingsSheet" inert>
   <div id="setMain">
@@ -389,6 +420,11 @@
     </div>
   </div>
   <div id="invite" aria-live="polite"><div id="inviteCard"><div id="inviteName"></div><div id="inviteMsg">wants to play with you.</div></div><div id="inviteBtns"><button id="inviteYes" type="button">Yes</button><button id="inviteNo" type="button">No</button></div></div>
+  <div id="setReplay" hidden>
+    <h2>Paste replay here:</h2>
+    <textarea id="replayBox" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Replay"></textarea>
+    <p id="replayNote"></p>
+  </div>
   <div id="setTest" hidden>
     <h2>Test sounds</h2>
     <div id="testGrid"></div>
@@ -849,6 +885,7 @@ function grip(a, b, nx, ny, jn) {
 
 // ---- Sounds ------------------------------------------------------------------
 // Everything is synthesised with Web Audio, so there are no files to load.
+let silentRun = false;   // fast-forwarding a match: no sounds
 const sfx = (() => {
   let ac = null, out = null, noiseBuf = null, muted = false;
   const last = {}, live = new Set();
@@ -870,7 +907,7 @@ const sfx = (() => {
   };
   // a sound plays unless muted, or it is repeating too fast
   const ok = (name, gap = 0) => {
-    if (muted || !ready()) return false;
+    if (muted || silentRun || !ready()) return false;
     const now = performance.now();
     if (last[name] && now - last[name] < gap) return false;
     last[name] = now;
@@ -962,7 +999,7 @@ const sfx = (() => {
       noise({ dur: .02, vol: .08, f: 2500, type: 'highpass' });
     },
     hold(ms = 400) {       // rises while a hold button fills; stop() cuts it short
-      if (muted || !ready()) return { stop() {} };
+      if (muted || silentRun || !ready()) return { stop() {} };
       const { o, g } = tone({ f: 200, to: 800, dur: ms / 1000, vol: .08, attack: .05 });
       return { stop() { try { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(.0001, ac.currentTime, .02); o.stop(ac.currentTime + .1); } catch (e) {} } };
     },
@@ -1253,8 +1290,9 @@ const isMoving = () => bodies.some(b => b.vx || b.vy || b.av || b.tween);
 // Anything that affects where pieces end up must draw from here, so that an online match
 // gives both players the same table: each shot reseeds it identically on both sides.
 let simRandom = Math.random;
+let gameSeed = 1;   // the online game number, or a random number for any other match
 function seedSim(shot) {
-  let a = (net.N * 7919 + shot * 104729 + 12345) >>> 0;
+  let a = (gameSeed * 7919 + shot * 104729 + 12345) >>> 0;
   simRandom = () => {
     a = (a + 0x6D2B79F5) >>> 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -1684,7 +1722,7 @@ function drawFaded(alpha, paint) {
 function drawPieces() {
   const ends = mode === 'playground' && showEnds.checked && (isMoving() || (aim && launchVelocity(aim))) ? predict() : null;
   const moves = b => ends && Math.hypot(ends[bodies.indexOf(b)].x - b.x, ends[bodies.indexOf(b)].y - b.y) > 2;
-  const ringed = p => mode === 'playground' || (placing() ? !ready[p.team] : p.team === turn && awaitingMove());
+  const ringed = p => mode === 'playground' || (mode !== 'replay' && (placing() ? !ready[p.team] : p.team === turn && awaitingMove()));
   const paint = b => b.isBall ? drawBall(b) : drawPuck(b);
   // the dotted ring turns white on whatever can be repositioned by hand
   const movable = b => repositioning() || (placing() && !b.isBall && !ready[b.team]);
@@ -1718,7 +1756,7 @@ const nameOf = team => team === 'red' ? 'Red' : 'Blue';
 
 // True when the player whose turn it is may make their move.
 const awaitingMove = () => !moveTaken && !celebration && !isMoving();
-const canLaunch = p => !p.tween && (mode === 'playground' || (phase === 'play' && p.team === turn && awaitingMove() && !(mode === 'bot' && p.team === BOT_TEAM)
+const canLaunch = p => !p.tween && (mode === 'playground' || (mode !== 'replay' && phase === 'play' && p.team === turn && awaitingMove() && !(mode === 'bot' && p.team === BOT_TEAM)
   && (mode !== 'online' || (p.team === net.team && netCanShoot()))));
 
 // Once a move has come to rest, pieces are checked for being inside a goal, and
@@ -1746,7 +1784,7 @@ const statusLabel = () => isMoving() ? 'Game in motion' : 'Game stopped';
 const ZONE_WIDTH = STRIPE_W * 4;   // up to the dark stripe before the centre
 let phase = 'play';                // 'placing' until both players are ready
 const ready = { red: false, blue: false };
-const versus = () => mode === 'local' || mode === 'bot' || mode === 'online';   // a match with turns
+const versus = () => mode === 'local' || mode === 'bot' || mode === 'online' || mode === 'replay';   // a match with turns
 const placing = () => versus() && phase === 'placing';
 const holds = new Map();           // pointer id -> piece being placed
 
@@ -1803,7 +1841,11 @@ function setReady(team, value) {
     phase = 'play';
     turn = mode === 'online' ? (net.first === 0 ? LEFT : RIGHT) : mode === 'local' ? (Math.random() < .5 ? LEFT : RIGHT) : LEFT;
     announce = true;
+    pucks.forEach(p => Object.assign(p, { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }));   // the same numbers every time it is played back
     kickoff = pucks.map(({ x, y }) => ({ x, y }));
+    gameSeed = mode === 'online' ? net.N : Math.floor(Math.random() * 2147483647);
+    rec = { seed: gameSeed, first: turn === LEFT ? 0 : 1, blue: quantised(pucks.filter(p => p.team === LEFT)), red: quantised(pucks.filter(p => p.team === RIGHT)), bot: mode === 'bot' ? BOT_LEVEL : '', shots: [] };
+    needSnap = false;
     document.getElementById('ready').hidden = true;
   }
 }
@@ -1960,6 +2002,7 @@ let announce = false;   // a new turn is waiting to be announced
 
 function updateBanner() {
   if (!announce || !versus() || phase !== 'play' || !awaitingMove()) return;
+  if (mode === 'online' && net && net.deadline) return;   // the forfeit countdown has the tab
   announce = false;
   scorer = null;
   popBanner(mode === 'online' ? (turn === net.team ? 'Your turn!' : `${net.oppName}'s turn!`) : `${nameOf(turn)}'s turn!`, turn);
@@ -1967,6 +2010,7 @@ function updateBanner() {
 
 // the tab that comes up from the bottom: turns, and online, someone leaving
 function popBanner(text, team) {
+  delete banner.dataset.hold;
   banner.textContent = text;
   banner.className = team;
   banner.hidden = false;
@@ -1982,7 +2026,19 @@ function popBanner(text, team) {
   run.onfinish = () => { banner.hidden = true; };
 }
 
+// a tab that stays up and keeps changing its words (the forfeit countdown)
+function holdBanner(text, team) {
+  banner.hidden = false;
+  banner.className = team;
+  banner.textContent = text;
+  if (banner.dataset.hold) return;
+  banner.dataset.hold = '1';
+  banner.getAnimations().forEach(a => a.cancel());
+  banner.animate([{ transform: 'translateY(110%)', easing: 'cubic-bezier(.16, 1, .3, 1)' }, { transform: 'translateY(0)' }], { duration: 600, fill: 'forwards' });
+}
+
 function hideBanner() {
+  delete banner.dataset.hold;
   announce = false;
   banner.getAnimations().forEach(a => a.cancel());
   banner.hidden = true;
@@ -2030,20 +2086,22 @@ function dropDrags() {
   canvas.style.cursor = 'default';
 }
 window.addEventListener('blur', dropDrags);
+window.addEventListener('pagehide', dropDrags);
+document.addEventListener('visibilitychange', () => dropDrags());
 document.addEventListener('visibilitychange', () => { if (document.hidden) dropDrags(); });
 canvas.addEventListener('lostpointercapture', e => { holds.delete(e.pointerId); if (aim && aim.id === e.pointerId) aim = null; });
 canvas.addEventListener('pointerdown', e => {
   if (mode === 'menu' || win) return;
-  // a new press from a pointer that is still "held" means the old release was lost
-  holds.delete(e.pointerId);
-  if (aim && (aim.id === e.pointerId || e.pointerType === 'mouse')) { aim = null; canvas.style.cursor = 'default'; }
+  // a drag whose pointer no longer has the canvas (its release was lost) is dead: forget it before looking at this press
+  for (const id of [...holds.keys()]) if (id === e.pointerId || !canvas.hasPointerCapture(id)) holds.delete(id);
+  if (aim && aim.id !== 'bot' && (aim.id === e.pointerId || e.pointerType === 'mouse' || !canvas.hasPointerCapture(aim.id))) { aim = null; canvas.style.cursor = 'default'; }
   const pt = toWorld(e);
   const puck = puckAt(pt);
   if (repositioning()) {
     const body = bodyAt(pt);
     if (body && e.button === 0) {
       holds.set(e.pointerId, body);
-      canvas.setPointerCapture(e.pointerId);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       moveByHand(body, body);
     }
     return;
@@ -2051,13 +2109,13 @@ canvas.addEventListener('pointerdown', e => {
   if (placing()) {   // both players can drag at once on a touch screen
     if (puck && canPlace(puck) && e.button === 0 && ![...holds.values()].includes(puck)) {
       holds.set(e.pointerId, puck);
-      canvas.setPointerCapture(e.pointerId);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     }
     return;
   }
   if (!puck || !canLaunch(puck) || aim || e.button !== 0) return;
   aim = { puck, id: e.pointerId, t0: performance.now(), ...pt };
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   canvas.style.cursor = 'grabbing';
 });
 
@@ -2085,6 +2143,26 @@ canvas.addEventListener('pointermove', e => {
   else if (e.pointerId === aim.id) Object.assign(aim, pt);
 });
 
+// ---- Recording a match: every shot is rounded, so the whole match can be played back ----------
+let rec = null;   // { seed, first, blue, red, bot, shots: [[piece, angle, speed, aimMs]] }
+let needSnap = false;
+const velocityOf = (a, s) => ({ vx: Math.cos(a / 10000) * (s / 10), vy: Math.sin(a / 10000) * (s / 10) });
+function shootRounded(puck, a, s, aimMs, k = rec ? rec.shots.length : 0) {
+  seedSim(k);
+  if (rec && mode !== 'replay') rec.shots.push([pucks.indexOf(puck), a, s, Math.round(aimMs)]);
+  launch(puck, velocityOf(a, s));
+  needSnap = true;
+}
+function shoot(puck, velocity, aimMs) {
+  shootRounded(puck, Math.round(Math.atan2(velocity.vy, velocity.vx) * 10000), Math.round(Math.hypot(velocity.vx, velocity.vy) * 10), aimMs);
+}
+// once a shot is over everything rests on tenths of a pixel: the same table every time it is played
+function snapAtRest() {
+  if (!needSnap || !versus() || phase !== 'play' || !awaitingMove()) return;
+  needSnap = false;
+  bodies.forEach(b => Object.assign(b, { x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10 }));
+}
+
 function launch(puck, velocity) {
   Object.assign(puck, velocity);
   // a flourish for the eye only: nothing in the physics reads it
@@ -2106,7 +2184,7 @@ canvas.addEventListener('pointerup', e => {
     else t.cancelled++;
   }
   if (!velocity) sfx.cancel();
-  if (velocity) { if (mode === 'online') netLaunch(aim.puck, velocity, performance.now() - aim.t0); else launch(aim.puck, velocity); }
+  if (velocity) { if (mode === 'online') netLaunch(aim.puck, velocity, performance.now() - aim.t0); else shoot(aim.puck, velocity, performance.now() - aim.t0); }
   aim = null;
   canvas.style.cursor = 'default';
 });
@@ -2849,7 +2927,7 @@ function updateBot(dt) {
   const reach = travelFor(length, puck.r * MIN_PULL, settings.maxDrag) + puck.r * DEAD_ZONE;   // pulled out past the cancel circle
   aim = { puck, id: 'bot', x: puck.x - Math.cos(angle) * reach, y: puck.y - Math.sin(angle) * reach };
   if (bot.drawn >= BOT_PULL + .25) {
-    launch(puck, { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+    shoot(puck, { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed }, -1);
     stopBot();
   }
 }
@@ -2861,7 +2939,14 @@ const per = (n, d) => d ? n / d : 0;
 const pct = x => `${Math.round(x * 100)}%`;
 const COURTS = FIELD.right - FIELD.left;   // one court length, in world units
 
+const knownOnly = () => mode === 'online' || mode === 'replay';   // a match not played on this screen: no cancelled aims, waits or clock
+const UNKNOWN = ['Aims cancelled', 'Average time per move', 'Slowest move', 'Time the ball spent in the opposing half'];
 function recapRows() {
+  const all = recapRowsAll();
+  if (!knownOnly()) return all;
+  return all.map(sec => ({ title: sec.title, rows: sec.rows.filter(r => !UNKNOWN.includes(r[0])) })).filter(sec => sec.rows.length);
+}
+function recapRowsAll() {
   const B = stats.teams.blue, R_ = stats.teams.red;
   const top = settings.maxDrag * LAUNCH_POWER * settings.launchScale;   // fastest launch
   const speed = v => `${(v / COURTS).toFixed(2)}/s`;
@@ -2911,12 +2996,13 @@ function recapRows() {
 
 function buildRecap() {
   const B = stats.teams.blue, R_ = stats.teams.red;
-  const redName = mode === 'bot' ? `Red - ${PG_NAMES[BOT_LEVEL]}` : 'Red';
-  const winner = score.blue > score.red ? 'blue' : 'red';
+  const botName = mode === 'bot' ? BOT_LEVEL : mode === 'replay' ? replayData.bot : '';
+  const redName = botName ? `Red - ${PG_NAMES[botName]}` : 'Red';
+  const winner = score.blue > score.red ? 'blue' : 'red', drawn = score.blue === score.red;
   const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  let html = `<h2 class="${winner}">${winner === 'blue' ? 'Blue' : esc(redName)} wins</h2>
+  let html = `<h2 class="${drawn ? '' : winner}">${drawn ? 'Level' : winner === 'blue' ? 'Blue wins' : esc(redName) + ' wins'}</h2>
     <div class="final"><span class="blue">${score.blue}</span> - <span class="red">${score.red}</span></div>
-    <div class="sub">${fmtTime(stats.clock)} of play, ${B.shots + R_.shots} shots</div>
+    <div class="sub">${knownOnly() ? '' : fmtTime(stats.clock) + ' of play, '}${B.shots + R_.shots} shots</div>
     <div class="names"><span class="blue">Blue</span><span class="red">${esc(redName)}</span></div>`;
   for (const { title, rows } of recapRows()) {
     html += `<h3>${title}</h3>`;
@@ -2934,7 +3020,7 @@ function buildRecap() {
   for (const g of stats.goalsLog) {
     const how = g.own ? 'own goal' : [g.by ? `${g.by} shot` : '', g.direct ? 'direct hit' : g.by ? 'knock-on' : '',
       g.banks ? `${g.banks} bank${g.banks > 1 ? 's' : ''}` : '', g.power ? `${pct(g.power)} power` : ''].filter(Boolean).join(', ');
-    html += `<li><b>${fmtTime(g.at)}</b><span class="${g.team}">${g.team === 'blue' ? 'Blue' : 'Red'}</span> ${g.blue} - ${g.red} (${how})</li>`;
+    html += `<li>${knownOnly() ? '' : `<b>${fmtTime(g.at)}</b>`}<span class="${g.team}">${g.team === 'blue' ? 'Blue' : 'Red'}</span> ${g.blue} - ${g.red} (${how})</li>`;
   }
   html += '</ul><h3>Whole match</h3><div class="totals">' +
     `<span>Collisions: ${stats.hits}</span><span>Wall bounces: ${stats.wallHits}</span>` +
@@ -2950,6 +3036,157 @@ function closeRecap() { recap.hidden = true; }
 document.getElementById('recapBtn').addEventListener('click', openRecap);
 recap.addEventListener('pointerdown', e => { if (e.target === recap) closeRecap(); });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && !recap.hidden) closeRecap(); });
+
+// ---- Replays ------------------------------------------------------------------
+// A replay is the formations, who went first, the seed and every rounded shot, written as one string.
+const REPLAY_TAG = 'SPR1';
+const toB64 = text => btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromB64 = text => atob(text.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - text.length % 4) % 4));
+function encodeReplay(r) {
+  return toB64([REPLAY_TAG, r.seed, r.first, r.blue, r.red, r.bot || '-', r.shots.map(q => q.join(',')).join(';')].join('|'));
+}
+function decodeReplay(str) {
+  try {
+    const clean = String(str).replace(/\s+/g, '');
+    if (clean.length < 20) return null;
+    const parts = fromB64(clean).split('|');
+    if (parts.length !== 7 || parts[0] !== REPLAY_TAG) return null;
+    const seed = Number(parts[1]), first = Number(parts[2]);
+    const per = pucks.filter(q => q.team === LEFT).length;
+    const okPos = t => t.split(';').length === per && t.split(';').every(pr => /^-?\d+,-?\d+$/.test(pr));
+    if (!Number.isInteger(seed) || (first !== 0 && first !== 1) || !okPos(parts[3]) || !okPos(parts[4])) return null;
+    const shots = parts[6] ? parts[6].split(';').map(x => x.split(',').map(Number)) : [];
+    if (!shots.every(q => q.length === 4 && q.every(Number.isInteger) && q[0] >= 0 && q[0] < pucks.length)) return null;
+    const bot = parts[5] === '-' ? '' : parts[5];
+    if (bot && !PG_NAMES[bot]) return null;
+    return { seed, first, blue: parts[3], red: parts[4], bot, shots };
+  } catch (e) { return null; }
+}
+
+const copyBtn = document.getElementById('copyReplay');
+copyBtn.addEventListener('click', async () => {
+  if (!rec) return;
+  const text = encodeReplay(rec);
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  if (!ok) {
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(box);
+    box.select();
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    box.remove();
+  }
+  copyBtn.textContent = ok ? 'Copied!' : 'Could not copy';
+  setTimeout(() => { copyBtn.textContent = 'Copy replay'; }, 1600);
+});
+
+const replayBox = document.getElementById('replayBox'), replayNote = document.getElementById('replayNote');
+let replayTimer = 0;
+function checkReplayBox() {
+  const text = replayBox.value.trim();
+  if (!text) { replayNote.textContent = ''; return; }
+  const data = decodeReplay(text);
+  if (!data) { replayNote.textContent = 'That is not a valid replay.'; return; }
+  replayNote.textContent = '';
+  startReplay(data);
+}
+replayBox.addEventListener('input', () => { clearTimeout(replayTimer); replayTimer = setTimeout(checkReplayBox, 300); });
+replayBox.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });
+
+let replayData = null, replayAt = 0, replayRecapShown = false;
+function startReplay(data) {
+  replayData = data;
+  hideSheet();
+  sheetView = null;
+  if (menuDown) { const held = menuDown; menuDown = null; held.then(moves => moves.forEach(move => move.cancel())); }
+  goTo('replay');
+}
+
+const rpInfo = document.getElementById('rpInfo'), rpPrev = document.getElementById('rpPrev'), rpNext = document.getElementById('rpNext'), replayBar = document.getElementById('replayBar');
+function updateReplayBar() {
+  const n = replayData ? replayData.shots.length : 0;
+  rpInfo.textContent = `Shot ${replayAt}/${n}`;
+  rpPrev.disabled = replayAt <= 0;
+  rpNext.disabled = replayAt >= n;
+}
+function withSilence(fn) { const was = silentRun; silentRun = true; try { fn(); } finally { silentRun = was; } }
+// play on without drawing or sound until everything has stopped
+function silentSettle() {
+  withSilence(() => {
+    for (let i = 0; i < 60 * 45 && !win && !awaitingMove(); i++) { step(1 / 60); updateCelebration(1 / 60); snapAtRest(); }
+  });
+}
+function replayLoad() {
+  const d = replayData;
+  stats = newStats();
+  resetPieces();
+  score.red = score.blue = 0;
+  showScore();
+  placeFrom(LEFT, d.blue);
+  placeFrom(RIGHT, d.red);
+  kickoff = pucks.map(({ x, y }) => ({ x, y }));
+  turn = d.first === 0 ? LEFT : RIGHT;
+  gameSeed = d.seed;
+  phase = 'play';
+  needSnap = false; goalsChecked = false; moveTaken = false; pending = 0; stillFor = 0;
+  announce = true;
+  replayAt = 0;
+  replayRecapShown = false;
+}
+function replayBegin() { replayLoad(); replayBar.hidden = false; updateReplayBar(); }
+function replayFire(i) {
+  const [idx, a, s, aim] = replayData.shots[i];
+  const puck = pucks[idx];
+  if (!puck || puck.team !== turn) { popBanner('This replay does not match', turn); return false; }
+  if (aim >= 0) { const t = stats.teams[puck.team]; t.aimSum += aim / 1000; t.aimShots++; }
+  shootRounded(puck, a, s, aim, i);
+  return true;
+}
+function replayNext() {
+  if (mode !== 'replay' || win || changing || replayAt >= replayData.shots.length) return;
+  if (!awaitingMove()) silentSettle();   // pressed while a shot is still playing: finish it, then the next
+  if (win || !awaitingMove()) return;
+  if (replayFire(replayAt)) replayAt++;
+  updateReplayBar();
+}
+function replayJump(n) {   // back to the start, then straight to just after shot n
+  if (mode !== 'replay' || changing) return;
+  win = scorer = null; celebration = null; sprites = letters; lettering = TITLE;
+  clearTimeout(winTimer);
+  after.hidden = true;
+  closeRecap();
+  hideBanner();
+  const tab = document.getElementById('back');
+  tab.getAnimations().forEach(a => a.cancel());
+  tab.classList.remove('leaving');
+  document.getElementById('score').hidden = false;
+  replayLoad();
+  withSilence(() => {
+    for (let i = 0; i < n; i++) {
+      if (!replayFire(i)) break;
+      replayAt = i + 1;
+      silentSettle();
+    }
+  });
+  replayBar.hidden = false;
+  announce = true;
+  updateReplayBar();
+}
+rpNext.addEventListener('click', replayNext);
+rpPrev.addEventListener('click', () => replayJump(Math.max(0, replayAt - 1)));
+window.addEventListener('keydown', e => {
+  if (mode !== 'replay' || e.target.closest && e.target.closest('input, textarea')) return;
+  if (e.key === 'ArrowRight') replayNext();
+  if (e.key === 'ArrowLeft') replayJump(Math.max(0, replayAt - 1));
+});
+// the end of a replay that has no winning goal: show the recap too
+function replayWatch() {
+  if (mode !== 'replay' || !replayData || win || replayRecapShown || replayAt < replayData.shots.length || !awaitingMove()) return;
+  replayRecapShown = true;
+  setTimeout(() => { if (mode === 'replay' && !win) openRecap(); }, 900);
+}
 
 // ---- Playground bot: show its thinking, then play its move ------------------
 const PG_LEVELS = [null, 'easy', 'hard', 'impossible', 'alpha'];
@@ -3352,12 +3589,13 @@ const WIN_TABS_DELAY = 9000;
 let winTimer = null;
 function showWinTabs(team) {
   after.dataset.team = team;
-  document.getElementById('again').hidden = mode === 'online';   // no rematch button online
+  document.getElementById('again').hidden = mode === 'online' || mode === 'replay';   // no rematch button online
+  document.getElementById('copyReplay').hidden = mode === 'replay' || !rec;
   clearTimeout(winTimer);
   winTimer = setTimeout(() => {
     after.hidden = false;
     slide([...after.children], false).then(moves => moves.forEach(move => move.cancel()));
-  }, WIN_TABS_DELAY);
+  }, mode === 'replay' ? 2500 : WIN_TABS_DELAY);
 }
 const toMenu = document.getElementById('toMenu');
 const MENU_HOLD_MS = 400;
@@ -3398,7 +3636,7 @@ let sheetView = null, sheetMoving = false;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function showSheet(view) {
   if (sheetMoving) return;
-  const kind = v => v === 'lobby' ? 'lobby' : 'settings';
+  const kind = v => v === 'lobby' ? 'lobby' : v === 'replay' ? 'replay' : 'settings';
   sheetMoving = true;
   try {
     if (sheetIsOpen()) {
@@ -3414,6 +3652,7 @@ async function showSheet(view) {
     settingsSheet.classList.add('open');
     settingsSheet.removeAttribute('inert');
     if (view === 'lobby') startLobby();
+    if (view === 'replay') { replayBox.value = ''; replayNote.textContent = ''; setTimeout(() => { if (sheetView === 'replay') replayBox.focus(); }, 450); }
   } finally { sheetMoving = false; }
 }
 function hideSheet() {
@@ -3436,10 +3675,17 @@ function showSettingsView(which) {
   setMain.hidden = which !== 'main';
   setTest.hidden = which !== 'test';
   document.getElementById('setLobby').hidden = which !== 'lobby';
+  document.getElementById('setReplay').hidden = which !== 'replay';
   settingsSheet.classList.toggle('lobbyView', which === 'lobby');
   document.getElementById('muteNote').hidden = !(sfx.muted && which === 'test');
 }
 settingsTab.addEventListener('click', openSettings);
+const viewReplayTab = document.getElementById('viewReplay');
+viewReplayTab.addEventListener('click', () => showSheet('replay'));
+function placeReplayTab() { viewReplayTab.style.left = (settingsTab.getBoundingClientRect().right + 10) + 'px'; }
+window.addEventListener('resize', () => { if (!viewReplayTab.hidden) placeReplayTab(); });
+new ResizeObserver(() => { if (!viewReplayTab.hidden) placeReplayTab(); }).observe(settingsTab);
+placeReplayTab();
 document.getElementById('setClose').addEventListener('click', closeSettings);
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && settingsSheet.classList.contains('open')) closeSettings(); });
 fullBtn.addEventListener('click', () => {
@@ -3549,18 +3795,21 @@ document.getElementById('playAll').addEventListener('click', () => {
 });
 function placeFull() {
   settingsTab.hidden = mode !== 'menu';
+  viewReplayTab.hidden = mode !== 'menu';
+  if (mode === 'menu') placeReplayTab();
   if (mode !== 'menu' && settingsSheet.classList.contains('open')) closeSettings();
 }
 document.getElementById('again').addEventListener('click', () => goTo(mode));
 
 function startWin(team) {
   win = { team, t: 0, landed: false };
+  if (mode === 'online') writeGameRec(null);
   celebration = null;
   aim = null;
   holds.clear();
   hideBanner();
   canvas.style.cursor = 'default';
-  for (const id of ['settings', 'status', 'controls', 'ready', 'testing']) document.getElementById(id).hidden = true;
+  for (const id of ['settings', 'status', 'controls', 'ready', 'testing', 'replayBar']) document.getElementById(id).hidden = true;
 }
 
 // the court has gone: sprites roll in to spell out who won
@@ -3571,6 +3820,7 @@ function landWin() {
   lettering = boundsOf(sprites);
   lastPointer = pull = null;
   scatterLetters();
+  if (mode === 'replay') { replayRecapShown = true; setTimeout(() => { if (mode === 'replay' && win) openRecap(); }, 1200); }
 }
 
 function showScreen(next) {
@@ -3599,6 +3849,8 @@ function showScreen(next) {
   show('readyRed', next !== 'bot' && (next !== 'online' || net.team === RIGHT));   // the bot is always ready
   show('readyBlue', next !== 'online' || net.team === LEFT);   // online, only your own button
   show('after', false);
+  document.getElementById('replayBar').hidden = true;
+  rec = null;
   if (next !== 'online') chatHide();
   clearTimeout(winTimer);
   closeRecap();
@@ -3606,11 +3858,16 @@ function showScreen(next) {
   resetBackdrop();
   document.body.classList.toggle('alpha', next === 'bot' && BOT_LEVEL === 'alpha');
   resetAlpha();
-  show('botTag', next === 'bot' || next === 'online');
+  show('botTag', next === 'bot' || next === 'online' || next === 'replay');
   botTag.style.translate = '';
   if (next === 'online') {
     botTag.textContent = botTag.dataset.text = 'vs ' + net.oppName;
     botTag.style.background = COLORS[net.oppTeam].main;
+    botTag.style.color = '#000';
+  }
+  if (next === 'replay') {
+    botTag.textContent = botTag.dataset.text = 'Replay';
+    botTag.style.background = '#fff';
     botTag.style.color = '#000';
   }
   if (next === 'bot') {
@@ -3627,13 +3884,14 @@ function showScreen(next) {
   if (next !== 'menu') {
     loadSettings(next !== 'playground');
     resetMap();
-    if (versus()) startPlacing();
+    if (next === 'replay') replayBegin();
+    else if (versus()) startPlacing();
     if (next === 'bot') { setBotFormation(); setReady(BOT_TEAM, true); }
     if (next === 'online') netBegin();
     document.getElementById('status').textContent = statusLabel();
   }
   resize();
-  if (next === 'menu') { settleLetters(); render(); }
+  if (next === 'menu') { settleLetters(); render(); checkRejoin(); }
 }
 
 // 0.5 s to black, switch pages while nothing can be seen, then 0.5 s back.
@@ -3703,6 +3961,7 @@ function frame(time) {
     stepMenu(dt);
   } else {
     step(dt);
+    snapAtRest();
     netFrame();
     updateCelebration(dt);
     const label = statusLabel();
@@ -3712,6 +3971,7 @@ function frame(time) {
     updateBot(dt);
     showBotLoad();
     updatePgBot();
+    replayWatch();
     if (win) {
       win.t += dt;
       if (win.t >= DROP_TIME) landWin();
@@ -3811,7 +4071,7 @@ let holdTimer = null, backSound = null;
 
 function startHold() {
   if (holdTimer) return;
-  if (mode === 'playground') { sfx.press(); leaveGame(); return; }   // playground: instant, no hold
+  if (mode === 'playground' || mode === 'replay') { sfx.press(); leaveGame(); return; }   // playground: instant, no hold
   back.style.setProperty('--hold', HOLD_MS[mode] + 'ms');
   back.classList.add('holding');
   backSound = sfx.hold(HOLD_MS[mode]);
@@ -4201,13 +4461,19 @@ function fingerprint(str) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
+// the match in progress is remembered, so it can be rejoined after leaving
+const GAME_KEY = 'soccerPoolGame';
+const readGameRec = () => { try { return JSON.parse(localStorage.getItem(GAME_KEY)); } catch (e) { return null; } };
+const writeGameRec = r => { try { if (r) localStorage.setItem(GAME_KEY, JSON.stringify(r)); else localStorage.removeItem(GAME_KEY); } catch (e) {} };
+const FORFEIT_SECS = 25;
+
 function netInit(N, myKey, oppKey, role) {
   net = {
     N, role, myKey, oppKey, base: `pool_game${N}`, oppName: shownName(oppKey),
     team: role === 'host' ? LEFT : RIGHT, oppTeam: role === 'host' ? RIGHT : LEFT,
     timer: 0, busy: false, ticks: 0, fails: 0, left: false, oppGone: false, oppHb: { v: undefined, at: Date.now() }, since: Date.now(),
     myReady: false, secret: null, sentPos: false, hostPrint: null, revealed: false, first: 0, started: false,
-    chatSent: 0, chatGot: 0, shotNo: 0, flight: null, flightMine: false, queued: null, needSync: null, syncDone: -1, outbox: []
+    deadline: null, finished: false, forfeited: false, rejoin: null, chatSent: 0, chatGot: 0, shotNo: 0, flight: null, flightMine: false, queued: null, needSync: null, syncDone: -1, outbox: []
   };
 }
 
@@ -4238,12 +4504,22 @@ function chatAdd(who, text, team) {
 }
 function chatOpen(open) {
   chatBox.hidden = !open;
+  if (!open) chatInput.blur();
   chatTab.hidden = open || !net;
   if (open) { chatDot.hidden = true; chatTab.classList.remove('unread'); chatLog.scrollTop = chatLog.scrollHeight; chatInput.focus(); }
 }
 chatTab.addEventListener('click', () => chatOpen(true));
 document.getElementById('chatClose').addEventListener('click', () => chatOpen(false));
 chatInput.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') chatOpen(false); });
+// T opens and closes the chat (unless typing in a box)
+window.addEventListener('keydown', e => {
+  if (e.key.toLowerCase() !== 't' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (mode !== 'online' || !net || chatTab.hidden && chatBox.hidden) return;
+  if (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement !== chatInput) return;
+  if (document.activeElement === chatInput) return;   // typing a message: T is a letter
+  e.preventDefault();
+  chatOpen(chatBox.hidden);
+});
 document.getElementById('chatForm').addEventListener('submit', e => {
   e.preventDefault();
   const text = chatInput.value.trim().slice(0, 200);
@@ -4255,6 +4531,8 @@ document.getElementById('chatForm').addEventListener('submit', e => {
 
 function netBegin() {   // the match page is up: start talking
   chatSetup();
+  bgStart();
+  if (net.rejoin) netRestore(net.rejoin);
   net.timer = setInterval(netTick, 250);
   netTick();
 }
@@ -4263,18 +4541,144 @@ function endNet() {
   const n = net;
   if (!n) return;
   net = null;
+  bgStop();
   chatHide();
   simRandom = Math.random;
   n.left = true;
   clearInterval(n.timer);
   const mine = n.role === 'host' ? 'h' : 'g', theirs = mine === 'h' ? 'g' : 'h';
+  if (n.started && !win && !n.finished) {   // leaving a match that is still going: the room stays, and there is time to come back
+    const r = readGameRec();
+    if (r && r.N === n.N) writeGameRec({ ...r, leftAt: Date.now() });
+    quiet(dbPut(`${n.base}/away_${mine}`, secsNow()));
+    return;
+  }
+  writeGameRec(null);
   (async () => {
     try {
       await dbPut(`${n.base}/bye_${mine}`, 1);
-      if (n.oppGone || await dbGet(`${n.base}/bye_${theirs}`)) await dbDel(n.base);   // the last one out clears the room
+      if (!n.forfeited && (n.oppGone || await dbGet(`${n.base}/bye_${theirs}`))) await dbDel(n.base);   // the last one out clears the room
     } catch (e) {}
   })();
 }
+
+// the match ends because someone did not come back, or gave up
+function netForfeit(n, winnerRole) {
+  if (n.finished || n.left) return;
+  n.finished = n.forfeited = true;
+  clearInterval(n.timer);
+  writeGameRec(null);
+  const iWin = winnerRole === n.role, team = iWin ? n.team : n.oppTeam;
+  if (iWin) quiet(dbPut(`${n.base}/forfeit`, winnerRole));
+  n.deadline = null;
+  popBanner(iWin ? 'You win by forfeit!' : 'You lost by forfeit', team);
+  endHold();
+  flyAway();
+  showWinTabs(team);
+  setTimeout(() => { if (net === n && mode === 'online' && !win) startWin(team); }, 1800);
+}
+
+// coming back to a match: its formations, who went first and every shot are in the room, so play them through
+function netRestore(g) {
+  const n = net, mine = n.role === 'host' ? 'h' : 'g';
+  placeFrom(LEFT, g.reveal.pos);
+  placeFrom(RIGHT, g.pos_g);
+  n.first = g.reveal.first;
+  n.myReady = n.sentPos = n.revealed = true;
+  setReady(LEFT, true);
+  setReady(RIGHT, true);   // both in: the match starts, as it did the first time
+  n.started = true;
+  const shots = g.shots || {};
+  const at = k => Array.isArray(shots) ? shots[k] : shots[pad3(k)];
+  withSilence(() => {
+    for (let k = 0; typeof at(k) === 'string'; k++) {
+      const [idx, a, sp, aimMs] = at(k).split('|').map(Number);
+      const puck = pucks[idx];
+      if (!puck || puck.team !== turn || win) break;
+      const t = stats.teams[puck.team];
+      t.aimSum += (aimMs || 0) / 1000;
+      t.aimShots++;
+      shootRounded(puck, a, sp, aimMs || 0, rec.shots.length);
+      n.shotNo++;
+      silentSettle();
+    }
+  });
+  n.syncDone = n.shotNo - 1;
+  if (n.shotNo > 0) n.outbox.push({ path: `${n.base}/sync/${pad3(n.shotNo - 1)}`, value: syncText() });   // in case it never got written
+  quiet(dbDel(`${n.base}/away_${mine}`));
+  document.getElementById('status').textContent = statusLabel();
+}
+
+// ---- the "rejoin or forfeit" popup ------------------------------------------------
+const rejoinBox = document.getElementById('rejoin'), rejoinText = document.getElementById('rejoinText');
+const rejoinBtns = document.getElementById('rejoinBtns'), rejoinOkRow = document.getElementById('rejoinOkRow');
+let rejoinTimer = 0, rejoinBusy = false, rejoinCtx = null;
+function showRejoinNotice(text) {
+  clearInterval(rejoinTimer);
+  rejoinText.textContent = text;
+  rejoinBtns.hidden = true;
+  rejoinOkRow.hidden = false;
+  rejoinBox.hidden = false;
+}
+async function giveUpMatch(r) {
+  writeGameRec(null);
+  quiet(dbPut(`pool_game${r.N}/forfeit`, r.role === 'host' ? 'guest' : 'host'));
+}
+function openRejoin(r, deadline) {
+  rejoinCtx = r;
+  rejoinBtns.hidden = false;
+  rejoinOkRow.hidden = true;
+  document.getElementById('rejoinYes').disabled = document.getElementById('rejoinNo').disabled = false;
+  rejoinBox.hidden = false;
+  clearInterval(rejoinTimer);
+  const tick = () => {
+    const secs = Math.ceil((deadline - Date.now()) / 1000);
+    if (secs <= 0) { giveUpMatch(r); showRejoinNotice('You lost your match by forfeit.'); return; }
+    rejoinText.textContent = `Rejoin in ${secs}s or you lose your match!`;
+  };
+  tick();
+  rejoinTimer = setInterval(tick, 250);
+}
+async function checkRejoin() {
+  if (rejoinBusy || !rejoinBox.hidden || mode !== 'menu') return;
+  const r = readGameRec();
+  if (!r || !r.N) return;
+  rejoinBusy = true;
+  try {
+    const g = await dbGet(`pool_game${r.N}`);
+    const mine = r.role === 'host' ? 'h' : 'g';
+    if (mode !== 'menu') return;
+    if (!g || g.bye_h || g.bye_g) { writeGameRec(null); return; }   // the match is over
+    if (g.forfeit) { writeGameRec(null); if (g.forfeit !== r.role) showRejoinNotice('You lost your match by forfeit.'); return; }
+    let leftAt = r.leftAt;
+    if (!leftAt) { const hb = g['hb_' + mine]; leftAt = Number.isFinite(hb) ? ANCHOR_MS + hb * 1000 : Date.now(); }   // closed without a word: from their last sign of life
+    const deadline = leftAt + FORFEIT_SECS * 1000;
+    if (deadline <= Date.now()) { await giveUpMatch(r); showRejoinNotice('You lost your match by forfeit.'); return; }
+    openRejoin(r, deadline);
+  } catch (e) {} finally { rejoinBusy = false; }
+}
+document.getElementById('rejoinYes').addEventListener('click', async () => {
+  const r = rejoinCtx;
+  if (!r) return;
+  clearInterval(rejoinTimer);
+  document.getElementById('rejoinYes').disabled = document.getElementById('rejoinNo').disabled = true;
+  rejoinText.textContent = 'Rejoining...';
+  try {
+    const g = await dbGet(`pool_game${r.N}`);
+    if (!g || g.forfeit || g.bye_h || g.bye_g || !g.reveal || !g.pos_g) { writeGameRec(null); showRejoinNotice(g && g.forfeit ? 'You lost your match by forfeit.' : 'That match is over.'); return; }
+    netInit(r.N, r.myKey, r.oppKey, r.role);
+    net.rejoin = g;
+    writeGameRec({ N: r.N, role: r.role, myKey: r.myKey, oppKey: r.oppKey });
+    rejoinBox.hidden = true;
+    goTo('online');
+  } catch (e) { showRejoinNotice('Cannot reach the server. Try again from the menu.'); }
+});
+document.getElementById('rejoinNo').addEventListener('click', () => {
+  if (rejoinCtx) giveUpMatch(rejoinCtx);
+  clearInterval(rejoinTimer);
+  rejoinBox.hidden = true;
+});
+document.getElementById('rejoinOk').addEventListener('click', () => { rejoinBox.hidden = true; });
 
 function oppLeft(n, lost) {
   if (n.left) return;
@@ -4310,6 +4714,7 @@ function netReadyClick() {
 
 function netStart() {
   net.started = true;
+  writeGameRec({ N: net.N, role: net.role, myKey: net.myKey, oppKey: net.oppKey });
   setReady(net.oppTeam, true);   // both sides are in: the match begins (and says who goes first)
 }
 
@@ -4330,6 +4735,7 @@ async function netTick() {
     }
     // things to listen for
     const reads = { hb: dbGet(`${base}/hb_${theirs}`), bye: dbGet(`${base}/bye_${theirs}`) };
+    if (n.started) { reads.away = dbGet(`${base}/away_${theirs}`); reads.forfeit = dbGet(`${base}/forfeit`); }
     if (!n.started) {
       if (n.role === 'host') {
         if (n.secret && !n.revealed) reads.posg = dbGet(`${base}/pos_g`);
@@ -4348,6 +4754,7 @@ async function netTick() {
     n.fails = 0;
 
     if (got.bye) return oppLeft(n, false);
+    if (got.forfeit === 'host' || got.forfeit === 'guest') return netForfeit(n, got.forfeit);
     for (let i = 0; i < 10 && !n.left; i++) {   // what the other player has typed, in order
       const text = await dbGet(`${base}/chat_${theirs}/${String(n.chatGot).padStart(4, '0')}`);
       if (net !== n || n.left) return;
@@ -4356,7 +4763,14 @@ async function netTick() {
       chatAdd(n.oppName, text, n.oppTeam);
     }
     if (got.hb !== n.oppHb.v) n.oppHb = { v: got.hb, at: Date.now() };
-    else if (Date.now() - n.oppHb.at > (got.hb == null ? 40000 : STALE_MS)) return oppLeft(n, true);
+    else if (!n.started && Date.now() - n.oppHb.at > (got.hb == null ? 40000 : STALE_MS)) return oppLeft(n, true);
+    if (n.started) {   // the other player closing the tab or leaving does not end the match: they have 25 seconds
+      const absent = got.away != null || Date.now() - n.oppHb.at > 12000;
+      if (absent && !n.deadline) {
+        const used = got.away != null ? Math.max(0, secsNow() - got.away) : 0;
+        n.deadline = Date.now() + Math.max(0, FORFEIT_SECS - used) * 1000;
+      } else if (!absent && n.deadline) { n.deadline = null; hideBanner(); announce = true; }
+    }
 
     if (n.role === 'host') {
       if (got.posg) {
@@ -4390,7 +4804,7 @@ async function netTick() {
     }
   } catch (e) {
     n.fails++;
-    if (n.fails > 120) oppLeft(n, true);
+    if (n.fails > 120 && !n.started) oppLeft(n, true);
   } finally {
     n.busy = false;
   }
@@ -4398,24 +4812,64 @@ async function netTick() {
 
 // ---- moves ------------------------------------------------------------------
 const netCanShoot = () => net.started && net.syncDone >= net.shotNo - 1 && !net.outbox.length && !net.queued && net.flight === null;
-const velocityOf = (a, s) => ({ vx: Math.cos(a / 10000) * (s / 10), vy: Math.sin(a / 10000) * (s / 10) });
 
 function netLaunch(puck, velocity, aimMs) {
   const a = Math.round(Math.atan2(velocity.vy, velocity.vx) * 10000), s = Math.round(Math.hypot(velocity.vx, velocity.vy) * 10);
   const k = net.shotNo++;
-  seedSim(k);
-  launch(puck, velocityOf(a, s));   // the rounded shot, which is what the other side will play
+  shootRounded(puck, a, s, aimMs, k);   // the rounded shot, which is what the other side will play
   net.flight = k;
   net.flightMine = true;
   net.outbox.push({ path: `${net.base}/shots/${pad3(k)}`, value: `${pucks.indexOf(puck)}|${a}|${s}|${Math.round(aimMs)}` });
   netKick();
 }
 
+// A hidden tab stops drawing frames, which would freeze the match (the other player's shot would never be
+// played, and the turn would never pass). Online, a worker keeps the game running while the page is hidden.
+let bgLast = 0, bgWorker = null;
+function bgTick() {
+  if (!document.hidden || mode !== 'online' || !net || spriteScreen()) { bgLast = 0; return; }
+  const now = performance.now();
+  if (!bgLast) { bgLast = now; return; }
+  let left = Math.min((now - bgLast) / 1000, 20);
+  bgLast = now;
+  withSilence(() => {
+    while (left > 0 && !net.left) {
+      const dt = Math.min(left, 0.05);
+      left -= dt;
+      step(dt);
+      snapAtRest();
+      netFrame();
+      updateCelebration(dt);
+      if (win && !win.landed) { win.t += dt; if (win.t >= DROP_TIME) landWin(); }
+    }
+  });
+  if (net && !net.busy) netTick();
+}
+function bgStart() {
+  bgStop();
+  try {
+    const url = URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},200)'], { type: 'text/javascript' }));
+    const w = new Worker(url);
+    w.onmessage = bgTick;
+    bgWorker = { stop() { w.terminate(); URL.revokeObjectURL(url); } };
+  } catch (e) {
+    const id = setInterval(bgTick, 250);
+    bgWorker = { stop() { clearInterval(id); } };
+  }
+}
+function bgStop() { if (bgWorker) bgWorker.stop(); bgWorker = null; bgLast = 0; }
+document.addEventListener('visibilitychange', () => { bgLast = 0; });
+
 // runs every frame: plays the other side's shot when the table is ready for it,
 // and notices when a shot has finished
 function netFrame() {
   const n = net;
   if (mode !== 'online' || !n || n.left || !n.started || win || phase !== 'play') return;
+  if (n.deadline) {
+    const secs = Math.ceil((n.deadline - Date.now()) / 1000);
+    if (secs <= 0) return netForfeit(n, n.role);   // they did not come back: I win
+    holdBanner(`You win by forfeit in ${secs}s`, n.team);
+  }
   const q = n.queued;
   if (q && turn === n.oppTeam && awaitingMove() && n.syncDone >= n.shotNo - 1 && n.flight === null) {
     n.queued = null;
@@ -4424,8 +4878,7 @@ function netFrame() {
       const t = stats.teams[puck.team];
       t.aimSum += q.aimMs / 1000;
       t.aimShots++;
-      seedSim(q.k);
-      launch(puck, velocityOf(q.a, q.s));
+      shootRounded(puck, q.a, q.s, q.aimMs, q.k);
       n.flight = n.shotNo++;
       n.flightMine = false;
       n.outbox.push({ path: `${n.base}/shotack/${pad3(q.k)}`, value: 1 });
@@ -4462,7 +4915,14 @@ function applySync(text) {
 window.addEventListener('pagehide', () => {
   const send = (method, path, body) => { try { fetch(`${DB_URL}/${path}.json`, { method, keepalive: true, body: body === undefined ? undefined : JSON.stringify(body) }); } catch (e) {} };
   if (lobby.active && lobby.key) { send('DELETE', roomPath(lobby.key)); send('DELETE', reqPath(lobby.key)); }
-  if (net && !net.left) send('PUT', `${net.base}/bye_${net.role === 'host' ? 'h' : 'g'}`, 1);
+  if (net && !net.left) {
+    const mine = net.role === 'host' ? 'h' : 'g';
+    if (net.started && !win && !net.finished) {   // closing the tab mid-match: away, not gone
+      send('PUT', `${net.base}/away_${mine}`, secsNow());
+      const r = readGameRec();
+      if (r && r.N === net.N) writeGameRec({ ...r, leftAt: Date.now() });
+    } else send('PUT', `${net.base}/bye_${mine}`, 1);
+  }
 });
 
 window.addEventListener('resize', resize);
@@ -4471,6 +4931,7 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && mode !== 'me
 resize();
 scatterLetters();
 requestAnimationFrame(frame);
+setTimeout(checkRejoin, 700);
 </script>
 </body>
 </html>
