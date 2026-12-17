@@ -71,7 +71,8 @@
   #chatLog p { margin: 3px 0; flex: 0 0 auto; }
   #chatLog p:first-child { margin-top: auto; }   /* a short log sits at the bottom, newest last */
   #chatLog .blue b { color: #0089ad; } #chatLog .red b { color: #e0443c; }
-  #chatForm { display: flex; gap: 8px; padding: 8px 10px 10px; border-top: 3px solid #000; }
+  #chatForm { display: flex; gap: 8px; padding: 8px 10px 10px; border-top: 3px solid #000; background: #fff; }
+  #chatHead button { background: rgba(255,255,255,.5); }
   #chatInput { flex: 1 1 auto; min-width: 0; padding: 8px 10px; border: 3px solid #000; border-radius: 10px; font: 16px system-ui, sans-serif; }
   #chatSend { padding: 8px 14px; border: 3px solid #000; border-radius: 10px; background: #00c3f2; font: 600 15px system-ui, sans-serif; cursor: pointer; }
   /* a match left in progress: a popup with a black background */
@@ -89,6 +90,11 @@
   #replayBar { position: fixed; z-index: 20; bottom: -18px; left: 50%; translate: -50% 0; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; }
   #replayBar > * { pointer-events: auto; padding: 14px 16px 32px; border: 4px solid #000; border-radius: 18px 18px 0 0; background: #fff; color: #000;
     font: clamp(14px, 2.4vw, 22px)/1.2 Dotfont, system-ui, sans-serif; box-shadow: 5px 6px 0 rgba(0,0,0,.22); }
+  #endRecap { position: fixed; z-index: 20; bottom: -18px; left: 6px; padding: 14px 16px 32px; border: 4px solid #000; border-radius: 18px 18px 0 0; background: #fff; color: #000;
+    font: clamp(12px, 2vw, 18px)/1.2 Dotfont, system-ui, sans-serif; box-shadow: 5px 6px 0 rgba(0,0,0,.22); cursor: pointer; transition: transform .12s ease-out; }
+  #endRecap[hidden] { display: none; }
+  @media (hover: hover) { #endRecap:hover { transform: translateY(-8px); background: #000; color: #fff; } }
+  @media (max-width: 700px) { #replayBar > span { display: none; } }
   #replayBar button { cursor: pointer; min-width: min(110px, 24vw); transition: transform .12s ease-out; }
   #replayBar span { pointer-events: none; padding-left: 14px; padding-right: 14px; }
   @media (hover: hover) { #replayBar button:not(:disabled):hover { transform: translateY(-8px); background: #000; color: #fff; } }
@@ -109,8 +115,11 @@
   #settings, #controls { pointer-events: none; }
   #settings .group, #controls button { pointer-events: auto; }
   /* Main menu: hold to fill it back to white from left to right */
-  #recap { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 2vh 2vw; background: rgba(0,0,0,.55); }
+  #recap { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 2vh 2vw; background: rgba(0,0,0,.55); }
   #recap[hidden] { display: none; }
+  #recapTop { position: absolute; top: -18px; right: 8px; padding: 30px 16px 8px; border: 4px solid #000; border-radius: 0 0 14px 14px; background: #fff; color: #000;
+    font: clamp(12px, 1.6vw, 16px)/1.2 Dotfont, system-ui, sans-serif; cursor: pointer; box-shadow: 5px 6px 0 rgba(0,0,0,.22); transition: transform .12s ease-out, background-color .12s, color .12s; }
+  @media (hover: hover) { #recapTop:hover { transform: translateY(6px); background: #000; color: #fff; } }
   #recapPanel { width: min(940px, 100%); max-height: 96vh; overflow: auto; background: #fff; color: #000; border: 4px solid #000; border-radius: 14px;
                 box-shadow: 5px 6px 0 rgba(0,0,0,.22); padding: 18px 24px 20px; font: 600 15px/1.35 system-ui, sans-serif; }
   #recapPanel h2, #recapPanel h3 { font-family: Dotfont, system-ui, sans-serif; font-weight: 400; margin: 0; text-align: center; }
@@ -201,6 +210,9 @@
   #settingsSheet.lobbyView { background-position: calc(-1 * var(--t)) calc(-1 * var(--t)); }
   /* the tabs sit above the sheet, so their pattern is set from their own left and bottom edges to line up with it (--dx is set by script) */
   #settingsSheet.lobbyView #setClose, #settingsSheet.lobbyView #nameBox { background-position: left calc(-1 * var(--t) - var(--dx, 0px)) bottom calc(var(--t) - 196px); }
+  @media (hover: hover) {
+    #settingsSheet.lobbyView #setClose:hover { background: #fff conic-gradient(#00c3f2 25%, #ff5f57 0 50%, #00c3f2 0 75%, #ff5f57 0) left calc(-1 * var(--t) - var(--dx, 0px)) bottom calc(var(--t) - 196px) / 192px 192px; color: #fff; }
+  }
   #settingsSheet.lobbyView #setClose { color: #fff; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 2px -1px 0 #000, -1px 2px 0 #000; }
   /* tabs over the sheet's top edge, like Close */
   #lobbyTabs { position: absolute; left: 22px; right: 150px; bottom: 100%; display: flex; align-items: flex-end; }
@@ -287,7 +299,7 @@
   #after #toMenu.holding { background: #000; color: #fff; }
   #toMenu.holding .fill { clip-path: inset(0 0 0 0); transition: clip-path .4s linear; }
   /* page changes dip through black; it also swallows clicks while it runs */
-  #fade { position: fixed; inset: 0; z-index: 10; background: #000; opacity: 0; visibility: hidden; }
+  #fade { position: fixed; inset: 0; z-index: 60; background: #000; opacity: 0; visibility: hidden; }
   /* playground: the bot's level, and its move */
   #testing { position: fixed; top: -18px; right: 8px; display: flex; gap: 6px; z-index: 2; }
   #testing button { padding: 28px 10px 8px; border: 4px solid #000; border-radius: 0 0 18px 18px; color: #000; cursor: pointer;
@@ -365,7 +377,7 @@
 </head>
 <body>
 <h1 class="sr-only">Soccer Pool</h1>
-<button id="chatTab" type="button" hidden>Chat<span id="chatDot" hidden></span></button>
+<button id="chatTab" type="button" hidden>Chat [T]<span id="chatDot" hidden></span></button>
 <div id="chatBox" hidden>
   <div id="chatHead"><button id="chatClose" type="button">Close</button></div>
   <div id="chatLog" aria-live="polite"></div>
@@ -373,6 +385,7 @@
 </div>
 <button id="settingsTab" type="button">Settings</button>
 <button id="viewReplay" type="button">View replay</button>
+<button id="endRecap" type="button" hidden>View end recap</button>
 <div id="replayBar" hidden><button id="rpPrev" type="button">Prev</button><span id="rpInfo"></span><button id="rpNext" type="button">Next</button></div>
 <button id="back" type="button" hidden title="Hold to return">Main menu<span class="fill" aria-hidden="true">Main menu</span></button>
 <div id="testing" hidden><button id="pgLevel" type="button">No Bot</button><button id="pgShow" type="button">Show Bot Move</button></div>
@@ -438,7 +451,7 @@
   <p id="muteNote" hidden>Sounds are muted: untick Mute sounds to hear these.</p>
   <button id="setClose" type="button">Close</button>
 </div>
-<div id="recap" hidden><div id="recapPanel" role="dialog" aria-label="Match recap"></div></div>
+<div id="recap" hidden><button id="recapTop" type="button">Close</button><div id="recapPanel" role="dialog" aria-label="Match recap"></div></div>
 <div id="banner" role="status" hidden></div>
 <div id="fade" aria-hidden="true"></div>
 <div id="menu">
@@ -1602,7 +1615,7 @@ function scoreGoal(side) {
   showScore();
   if (versus()) statsGoal(team);
   sfx.goal();
-  if (versus() && score[team] >= WIN_SCORE) {
+  if (versus() && mode !== 'replay' && score[team] >= WIN_SCORE) {
     const alphaWon = mode === 'bot' && BOT_LEVEL === 'alpha' && team === BOT_TEAM;
     setTimeout(() => (alphaWon ? sfx.alphaWin : sfx.win)(), 1500);
   }
@@ -1625,7 +1638,7 @@ function scoreGoal(side) {
   celebration = { t: 0, pieces, team };
   scorer = team;   // the background is theirs until the next turn begins
   alphaSawGoal(team);
-  if (versus() && score[team] >= WIN_SCORE) {   // that was the winner
+  if (versus() && mode !== 'replay' && score[team] >= WIN_SCORE) {   // that was the winner
     endHold();
     flyAway();
     showWinTabs(team);
@@ -1641,7 +1654,7 @@ function updateCelebration(dt) {
   celebration.t += dt;
   if (celebration.t >= CELEBRATION_TIME) {
     const { team } = celebration;
-    if (versus() && score[team] >= WIN_SCORE) startWin(team);
+    if (versus() && score[team] >= WIN_SCORE) { if (mode === 'replay') celebration = null; else startWin(team); }   // a replay just stops there
     else sendHome();
     return;
   }
@@ -2001,6 +2014,7 @@ const banner = document.getElementById('banner');
 let announce = false;   // a new turn is waiting to be announced
 
 function updateBanner() {
+  if (mode === 'replay') { announce = false; return; }   // a replay has no turn announcements
   if (!announce || !versus() || phase !== 'play' || !awaitingMove()) return;
   if (mode === 'online' && net && net.deadline) return;   // the forfeit countdown has the tab
   announce = false;
@@ -3034,6 +3048,7 @@ function buildRecap() {
 function openRecap() { buildRecap(); recap.hidden = false; }
 function closeRecap() { recap.hidden = true; }
 document.getElementById('recapBtn').addEventListener('click', openRecap);
+document.getElementById('recapTop').addEventListener('click', closeRecap);
 recap.addEventListener('pointerdown', e => { if (e.target === recap) closeRecap(); });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && !recap.hidden) closeRecap(); });
 
@@ -3100,7 +3115,7 @@ function startReplay(data) {
   replayData = data;
   hideSheet();
   sheetView = null;
-  if (menuDown) { const held = menuDown; menuDown = null; held.then(moves => moves.forEach(move => move.cancel())); }
+  if (menuDown) { menuReset = menuDown; menuDown = null; }
   goTo('replay');
 }
 
@@ -3135,7 +3150,25 @@ function replayLoad() {
   replayAt = 0;
   replayRecapShown = false;
 }
-function replayBegin() { replayLoad(); replayBar.hidden = false; updateReplayBar(); }
+// the whole match is played through once, unseen, so its end recap can be shown at any time
+let replayEnd = null;
+function replayBegin() {
+  replayLoad();
+  withSilence(() => { for (let i = 0; i < replayData.shots.length; i++) { if (!replayFire(i)) break; replayAt = i + 1; silentSettle(); } });
+  replayEnd = { stats, blue: score.blue, red: score.red };
+  hideBanner();
+  replayLoad();
+  replayBar.hidden = false;
+  document.getElementById('endRecap').hidden = false;
+  updateReplayBar();
+}
+document.getElementById('endRecap').addEventListener('click', () => {
+  if (!replayEnd) return;
+  const keep = [stats, score.blue, score.red];
+  [stats, score.blue, score.red] = [replayEnd.stats, replayEnd.blue, replayEnd.red];
+  try { buildRecap(); } finally { [stats, score.blue, score.red] = keep; }
+  recap.hidden = false;
+});
 function replayFire(i) {
   const [idx, a, s, aim] = replayData.shots[i];
   const puck = pucks[idx];
@@ -3837,6 +3870,7 @@ function showScreen(next) {
   canvas.style.cursor = 'default';
   const show = (id, visible) => document.getElementById(id).hidden = !visible;
   show('menu', next === 'menu');
+  if (next !== 'menu' && menuReset) { const held = menuReset; menuReset = null; held.then(moves => moves.forEach(move => move.cancel())); }   // out of sight now: back in place for next time
   show('score', next !== 'menu');
   show('back', next !== 'menu');
   placeFull();
@@ -3850,6 +3884,7 @@ function showScreen(next) {
   show('readyBlue', next !== 'online' || net.team === LEFT);   // online, only your own button
   show('after', false);
   document.getElementById('replayBar').hidden = true;
+  document.getElementById('endRecap').hidden = true;
   rec = null;
   if (next !== 'online') chatHide();
   clearTimeout(winTimer);
@@ -4179,6 +4214,7 @@ async function claimKey(name) {
 
 // the main buttons drop away while the waiting room is up
 let menuDown = null;
+let menuReset = null;   // main buttons waiting to be put back once a game page has replaced the menu
 function dropMenuTabs() { if (!menuDown) menuDown = slide([...modeTabs.children], true); }
 async function raiseMenuTabs() {
   const held = menuDown;
@@ -4212,7 +4248,7 @@ function stopLobby({ joined }) {
   clearInterval(lobby.cleaner);
   const key = lobby.key;
   lobby.key = null;
-  if (joined) { if (menuDown) { const held = menuDown; menuDown = null; held.then(moves => moves.forEach(move => move.cancel())); } }
+  if (joined) { if (menuDown) { menuReset = menuDown; menuDown = null; } }   // they stay down until the menu is out of sight
   if (!key) return;
   quiet(dbDel(roomPath(key)));
   for (const target of lobby.asked) if (!(joined && lobby.join && lobby.join.other === target)) quiet(dbDel(reqPath(target, key)));
