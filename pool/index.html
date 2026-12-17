@@ -4352,6 +4352,15 @@ async function handleRequests(reqs, alive, me) {
     if (node.s === 0) queue.push({ from, t: node.t || 0 });
   }
   lobby.queue = queue.sort((a, b) => a.t - b.t);
+  // two people asking each other: that is a yes. The one who would host answers for both.
+  const both = queue.find(q => lobby.asked.has(q.from) && hostOf(me, q.from) === me);
+  if (both) {
+    lobby.asked.delete(both.from);
+    lobby.queue = queue.filter(q => q !== both);
+    await dbPatch(reqPath(me, both.from), { s: 1 });
+    quiet(dbDel(reqPath(both.from, me)));
+    return startJoin(both.from, false);
+  }
   // people I asked
   for (const target of [...lobby.asked]) {
     const node = reqs[target] && reqs[target][me];
@@ -4644,9 +4653,8 @@ function endNet() {
   n.left = true;
   clearInterval(n.timer);
   const mine = n.role === 'host' ? 'h' : 'g', theirs = mine === 'h' ? 'g' : 'h';
-  if (n.started && !win && !n.finished && !n.clean) {   // leaving a match that is still going: the room stays, and there is time to come back
-    const r = readGameRec();
-    if (r && r.N === n.N) writeGameRec({ ...r, leftAt: Date.now() });
+  if ((n.started || n.joined) && !win && !n.finished && !n.clean) {   // leaving a match that is still going: the room stays, and there is time to come back
+    writeGameRec({ N: n.N, role: n.role, myKey: n.myKey, oppKey: n.oppKey, leftAt: Date.now() });
     quiet(dbPut(`${n.base}/away_${mine}`, secsNow()));
     return;
   }
@@ -4775,6 +4783,9 @@ document.getElementById('rejoinYes').addEventListener('click', async () => {
   rejoinText.textContent = 'Rejoining...';
   try {
     const g = await dbGet(`pool_game${r.N}`);
+    if (g && !g.forfeit && !g.bye_h && !g.bye_g && !(g.reveal && g.pos_g)) {   // it had not begun: call it off for both
+      writeGameRec(null); quiet(dbPut(`pool_game${r.N}/bye_${r.role === 'host' ? 'h' : 'g'}`, 1)); showRejoinNotice('That match had not started yet, so it was called off.'); return;
+    }
     if (!g || g.forfeit || g.bye_h || g.bye_g || !g.reveal || !g.pos_g) { writeGameRec(null); showRejoinNotice(g && g.forfeit ? 'You lost your match by forfeit.' : 'That match is over.'); return; }
     netInit(r.N, r.myKey, r.oppKey, r.role);
     net.rejoin = g;
@@ -4846,7 +4857,7 @@ async function netTick() {
     }
     // things to listen for
     const reads = { hb: dbGet(`${base}/hb_${theirs}`), bye: dbGet(`${base}/bye_${theirs}`) };
-    if (n.started) { reads.away = dbGet(`${base}/away_${theirs}`); reads.forfeit = dbGet(`${base}/forfeit`); }
+    if (n.started || n.joined) { reads.away = dbGet(`${base}/away_${theirs}`); reads.forfeit = dbGet(`${base}/forfeit`); }
     if (!n.started) {
       if (n.role === 'host') {
         if (n.secret && !n.revealed) reads.posg = dbGet(`${base}/pos_g`);
@@ -4873,10 +4884,11 @@ async function netTick() {
       n.chatGot++;
       chatAdd(n.oppName, text, n.oppTeam);
     }
+    if (got.hb != null) n.joined = true;
     if (got.hb !== n.oppHb.v) n.oppHb = { v: got.hb, at: Date.now() };
-    else if (!n.started && Date.now() - n.oppHb.at > (got.hb == null ? 40000 : STALE_MS)) return oppLeft(n, true);
-    if (n.started) {   // the other player closing the tab or leaving does not end the match: they have 25 seconds
-      const absent = got.away != null || Date.now() - n.oppHb.at > 12000;
+    else if (!n.started && !n.joined && Date.now() - n.oppHb.at > (got.hb == null ? 40000 : STALE_MS)) return oppLeft(n, true);
+    if (n.started || n.joined) {   // the other player closing the tab or leaving does not end the match: they have 25 seconds
+      const absent = got.away != null || (got.hb != null && Date.now() - n.oppHb.at > 12000);
       if (absent && !n.deadline) {
         const used = got.away != null ? Math.max(0, secsNow() - got.away) : 0;
         n.deadline = Date.now() + Math.max(0, FORFEIT_SECS - used) * 1000;
@@ -4975,7 +4987,7 @@ document.addEventListener('visibilitychange', () => { bgLast = 0; });
 // and notices when a shot has finished
 function netFrame() {
   const n = net;
-  if (mode !== 'online' || !n || n.left || !n.started || win || phase !== 'play') return;
+  if (mode !== 'online' || !n || n.left || !(n.started || n.joined) || win || (n.started && phase !== 'play')) return;
   if (n.deadline) {
     const secs = Math.ceil((n.deadline - Date.now()) / 1000);
     if (secs <= 0) return netForfeit(n, n.role);   // they did not come back: I win
@@ -5029,10 +5041,9 @@ window.addEventListener('pagehide', () => {
   if (lobby.active && lobby.key) { send('DELETE', roomPath(lobby.key)); send('DELETE', reqPath(lobby.key)); }
   if (net && !net.left) {
     const mine = net.role === 'host' ? 'h' : 'g';
-    if (net.started && !win && !net.finished) {   // closing the tab mid-match: away, not gone
+    if ((net.started || net.joined) && !win && !net.finished && !net.clean) {   // closing the tab mid-match: away, not gone
       send('PUT', `${net.base}/away_${mine}`, secsNow());
-      const r = readGameRec();
-      if (r && r.N === net.N) writeGameRec({ ...r, leftAt: Date.now() });
+      writeGameRec({ N: net.N, role: net.role, myKey: net.myKey, oppKey: net.oppKey, leftAt: Date.now() });
     } else send('PUT', `${net.base}/bye_${mine}`, 1);
   }
 });
