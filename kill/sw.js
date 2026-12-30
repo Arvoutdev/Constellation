@@ -89,8 +89,11 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || req.headers.has("range")) return;
   if (url.origin !== self.location.origin) return;
-  if (!url.pathname.startsWith(ROOT + "Build/") &&
-      !url.pathname.startsWith(ROOT + "StreamingAssets/")) return;
+  if (!url.pathname.startsWith(ROOT)) return;
+  // Cache game files only, never index.html or this worker.
+  const path = url.pathname.slice(ROOT.length);
+  const streaming = path.startsWith("StreamingAssets/");
+  if (path === "sw.js" || (!streaming && !/\.(data|wasm|js|json|bundle)$/.test(path))) return;
 
   const result = (async () => {
     let cache = null;
@@ -103,6 +106,12 @@ self.addEventListener("fetch", (event) => {
     }
     let response = await fetch(req);
     if (response.status === 404) response = (await join(url)) || response;
+    // No StreamingAssets folder on the site: look for the file next to index.html.
+    if (response.status === 404 && streaming) {
+      const flat = new URL(ROOT + path.split("/").pop(), url.origin);
+      response = await fetch(flat.href);
+      if (response.status === 404) response = (await join(flat)) || response;
+    }
     let saved;
     if (cache && response.status === 200) {
       saved = cache.put(req, response.clone())
