@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>ULTRAKILL</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <link rel="stylesheet" href="TemplateData/style.css">
+    <style>
+      body { background: #000; font-family: Consolas, "Courier New", monospace; color: #fff; }
+      #unity-loading-bar { display: none; position: fixed; inset: 0; z-index: 10; background: radial-gradient(circle at 50% 45%, #2a0000, #000 70%); }
+      #uk-panel { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, 88vw); }
+      #uk-title { font-size: clamp(32px, 8vw, 64px); font-weight: bold; letter-spacing: .12em; text-align: center; color: #ff1a1a; text-shadow: 0 0 18px #f00; }
+      #uk-row { display: flex; justify-content: space-between; margin: 24px 0 8px; }
+      #unity-progress-bar-empty { height: 22px; border: 2px solid #ff1a1a; padding: 3px; box-shadow: 0 0 16px #900; }
+      #unity-progress-bar-full { height: 100%; width: 0; background: repeating-linear-gradient(-45deg, #ff1a1a 0 12px, #a80000 12px 24px); background-size: 34px 34px; animation: uk-stripes .6s linear infinite; transition: width .2s; }
+      @keyframes uk-stripes { to { background-position: 34px 0; } }
+      #uk-stats { margin-top: 14px; font-size: 13px; color: #ffb3b3; }
+      #uk-files { margin-top: 10px; font-size: 12px; color: #c77; height: 9em; overflow: hidden; }
+      #uk-files div { display: flex; justify-content: space-between; gap: 12px; line-height: 1.5; }
+      #uk-files span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #uk-files span:last-child { flex-shrink: 0; }
+      #uk-toast { display: none; position: fixed; right: 12px; bottom: 12px; z-index: 11; padding: 8px 12px; font-size: 12px; background: #000c; border-left: 4px solid #ff1a1a; pointer-events: none; }
+      #unity-warning { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 12; color: #000; }
+    </style>
+  </head>
+  <body>
+    <div id="unity-container" class="unity-desktop">
+      <canvas id="unity-canvas" width=960 height=600 tabindex="-1"></canvas>
+      <div id="unity-loading-bar">
+        <div id="uk-panel">
+          <div id="uk-title">LOADING...</div>
+          <div id="uk-row"><span id="uk-phase">STARTING</span><span id="uk-percent">0%</span></div>
+          <div id="unity-progress-bar-empty">
+            <div id="unity-progress-bar-full"></div>
+          </div>
+          <div id="uk-stats"></div>
+          <div id="uk-files"></div>
+        </div>
+      </div>
+      <div id="unity-warning"></div>
+      <div id="uk-toast"></div>
+      <div id="unity-footer">
+        <div id="unity-webgl-logo"></div>
+        <div id="unity-fullscreen-button"></div>
+        <div id="unity-build-title">ULTRAKILL</div>
+      </div>
+    </div>
+    <script>
+
+      var container = document.querySelector("#unity-container");
+      var canvas = document.querySelector("#unity-canvas");
+      var loadingBar = document.querySelector("#unity-loading-bar");
+      var progressBarFull = document.querySelector("#unity-progress-bar-full");
+      var fullscreenButton = document.querySelector("#unity-fullscreen-button");
+      var warningBanner = document.querySelector("#unity-warning");
+
+      // Shows a temporary message banner/ribbon for a few seconds, or
+      // a permanent error message on top of the canvas if type=='error'.
+      // If type=='warning', a yellow highlight color is used.
+      // Modify or remove this function to customize the visually presented
+      // way that non-critical warnings and error messages are presented to the
+      // user.
+      function unityShowBanner(msg, type) {
+        function updateBannerVisibility() {
+          warningBanner.style.display = warningBanner.children.length ? 'block' : 'none';
+        }
+        var div = document.createElement('div');
+        div.innerHTML = msg;
+        warningBanner.appendChild(div);
+        if (type == 'error') div.style = 'background: red; padding: 10px;';
+        else {
+          if (type == 'warning') div.style = 'background: yellow; padding: 10px;';
+          setTimeout(function() {
+            warningBanner.removeChild(div);
+            updateBannerVisibility();
+          }, 5000);
+        }
+        updateBannerVisibility();
+      }
+
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/build.loader.js";
+      var config = {
+        dataUrl: buildUrl + "/build.data",
+        frameworkUrl: buildUrl + "/build.framework.js",
+        codeUrl: buildUrl + "/build.wasm",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Hakita",
+        productName: "ULTRAKILL",
+        productVersion: "4.1",
+        showBanner: unityShowBanner,
+      };
+
+      // By default, Unity keeps WebGL canvas render target size matched with
+      // the DOM size of the canvas element (scaled by window.devicePixelRatio)
+      // Set this to false if you want to decouple this synchronization from
+      // happening inside the engine, and you would instead like to size up
+      // the canvas DOM size and WebGL render target sizes yourself.
+      // config.matchWebGLToCanvasSize = false;
+
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+        // Mobile device style: fill the whole browser client area with the game canvas:
+
+        var meta = document.createElement('meta');
+        meta.name = 'viewport';
+        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
+        document.getElementsByTagName('head')[0].appendChild(meta);
+        container.className = "unity-mobile";
+        canvas.className = "unity-mobile";
+
+        // To lower canvas resolution on mobile devices to gain some
+        // performance, uncomment the following line:
+        // config.devicePixelRatio = 1;
+
+
+      }
+
+      // Fill the whole browser window with the game canvas (fixes the "zoomed in" look
+      // that comes from the default fixed 960x600 canvas being stretched to the display).
+      config.devicePixelRatio = 1;
+      document.documentElement.style.height = "100%";
+      document.body.style.margin = "0";
+      document.body.style.height = "100%";
+      document.body.style.overflow = "hidden";
+      container.style.width = "100%";
+      container.style.height = "100%";
+      function resizeUKCanvas() {
+        canvas.style.width = window.innerWidth + "px";
+        canvas.style.height = window.innerHeight + "px";
+      }
+      resizeUKCanvas();
+      window.addEventListener('resize', resizeUKCanvas);
+
+      // Prevent accidental tab close (e.g. Ctrl+W while holding W to move).
+      // beforeunload catches close/navigation in windowed mode; the Keyboard
+      // Lock API captures system key combos while in fullscreen/pointer lock.
+      window.addEventListener('beforeunload', function (e) {
+        e.preventDefault();
+        e.returnValue = '';
+        return '';
+      });
+      function tryLockKeyboard() {
+        try {
+          if (navigator.keyboard && navigator.keyboard.lock) {
+            navigator.keyboard.lock();
+          }
+        } catch (err) {}
+      }
+      function tryUnlockKeyboard() {
+        try {
+          if (navigator.keyboard && navigator.keyboard.unlock) {
+            navigator.keyboard.unlock();
+          }
+        } catch (err) {}
+      }
+      document.addEventListener('fullscreenchange', function () {
+        if (document.fullscreenElement) tryLockKeyboard();
+        else tryUnlockKeyboard();
+      });
+      document.addEventListener('pointerlockchange', function () {
+        if (document.pointerLockElement) tryLockKeyboard();
+      });
+      canvas.addEventListener('mousedown', tryLockKeyboard);
+
+      loadingBar.style.display = "block";
+
+      // ---- loading info ----
+      var $ = function (id) { return document.getElementById(id); };
+      var files = new Map(), startedAt = Date.now(), cacheState = "checking", toastTimer;
+      function mb(bytes) { return (bytes / 1048576).toFixed(1) + " MB"; }
+      function describe(f) {
+        return mb(f.loaded) + (f.total ? " / " + mb(f.total) : "") +
+          (f.cached ? " · cache" : " · download") + (f.done ? " ✓" : "");
+      }
+      function drawStats() {
+        var net = 0, saved = 0, speed = 0, now = Date.now();
+        files.forEach(function (f) {
+          if (f.cached) saved += f.loaded;
+          else {
+            net += f.loaded;
+            if (!f.done) speed += f.loaded / Math.max((now - f.since) / 1000, 0.5);
+          }
+        });
+        $("uk-stats").textContent = "Cache: " + cacheState +
+          " | Downloaded " + mb(net) + " | From cache " + mb(saved) +
+          (speed ? " | " + mb(speed) + "/s" : "") +
+          " | " + Math.floor((now - startedAt) / 1000) + "s";
+      }
+      var statsTimer = setInterval(drawStats, 250);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.addEventListener("message", function (event) {
+          var f = event.data;
+          if (!f || f.type !== "file") return;
+          var old = files.get(f.name);
+          f.since = old ? old.since : Date.now();
+          files.set(f.name, f);
+          if (loadingBar.style.display === "none") {
+            // Levels load after startup, so show those in the corner.
+            $("uk-toast").textContent = f.name.slice(0, 32) + "  " + describe(f);
+            $("uk-toast").style.display = "block";
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function () { $("uk-toast").style.display = "none"; }, 2000);
+            return;
+          }
+          $("uk-files").replaceChildren.apply($("uk-files"),
+            Array.from(files).slice(-6).map(function (entry) {
+              var row = document.createElement("div");
+              [entry[0], describe(entry[1])].forEach(function (text) {
+                var span = document.createElement("span");
+                span.textContent = text;
+                row.appendChild(span);
+              });
+              return row;
+            }));
+        });
+        navigator.serviceWorker.startMessages();
+      }
+
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onerror = () => { $("uk-phase").textContent = "MISSING " + loaderUrl; };
+      script.onload = () => {
+        createUnityInstance(canvas, config, (progress) => {
+          progressBarFull.style.width = 100 * progress + "%";
+          $("uk-percent").textContent = Math.floor(100 * progress) + "%";
+          $("uk-phase").textContent = progress < 0.9 ? "LOADING FILES" : "STARTING ENGINE";
+              }).then((unityInstance) => {
+                loadingBar.style.display = "none";
+                clearInterval(statsTimer);
+                fullscreenButton.onclick = () => {
+                  unityInstance.SetFullscreen(1);
+                };
+              }).catch((message) => {
+                $("uk-phase").textContent = "FAILED TO LOAD";
+                alert(message);
+              });
+            };
+
+      // Start the file cache (sw.js) before the game asks for anything.
+      async function startCache() {
+        if (!("serviceWorker" in navigator)) return false;
+        await navigator.serviceWorker.register("sw.js");
+        var reg = await navigator.serviceWorker.ready;
+        if (!navigator.serviceWorker.controller) {
+          await new Promise(function (resolve) {
+            navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
+            reg.active.postMessage("claim");
+          });
+        }
+        if (navigator.storage && navigator.storage.persist) {
+          navigator.storage.persist().catch(function () {});
+        }
+        return true;
+      }
+
+      // If the cache can't start, the game still loads the normal way.
+      Promise.race([
+        startCache(),
+        new Promise(function (resolve) { setTimeout(resolve, 5000, false); })
+      ]).catch(function (err) {
+        console.warn("[cache] unavailable:", err);
+        return false;
+      }).then(function (cached) {
+        // sw.js does the storing, so stop Unity keeping a second copy.
+        if (cached) config.cacheControl = function () { return "no-store"; };
+        console.log("[cache]", cached ? "on" : "off");
+        cacheState = cached ? "on" : "off";
+        document.body.appendChild(script);
+      });
+
+    </script>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"001dff45deb84412b4830f6ca03ec491","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
